@@ -1,0 +1,349 @@
+{% extends "base.html" %}
+{% block title %}Admin — Tableau de bord{% endblock %}
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+{% endblock %}
+{% block content %}
+<div class="admin-container">
+
+    <!-- En-tête -->
+    <div class="admin-header">
+        <div>
+            <h1>Tableau de bord</h1>
+            <p class="admin-subtitle">Vue d'ensemble de votre activité ELS Store</p>
+        </div>
+        <div class="admin-actions">
+            <a href="{{ url_for('admin_products') }}" class="btn-secondary">Gérer les produits</a>
+            <a href="{{ url_for('admin_orders') }}" class="btn-primary">Gérer les commandes</a>
+        </div>
+    </div>
+
+    <!-- Bandeau alertes -->
+    {% if stats.pending_orders > 0 %}
+    <div class="alert-banner">
+        <div class="alert-content">
+            <span class="alert-dot"></span>
+            <p><strong>{{ stats.pending_orders }}</strong> commande{% if stats.pending_orders > 1 %}s{% endif %} en attente de validation</p>
+        </div>
+        <a href="{{ url_for('admin_orders', status='pending') }}" class="alert-link">
+            Traiter maintenant <span>→</span>
+        </a>
+    </div>
+    {% endif %}
+
+    <!-- Cartes stats -->
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-label">Commandes totales</div>
+            <div class="stat-num">{{ stats.total_orders }}</div>
+            <div class="stat-trend">Depuis le début</div>
+        </div>
+        <div class="stat-card warn">
+            <div class="stat-label">En attente</div>
+            <div class="stat-num">{{ stats.pending_orders }}</div>
+            <div class="stat-trend">À traiter</div>
+        </div>
+        <div class="stat-card green">
+            <div class="stat-label">Revenus</div>
+            <div class="stat-num">{{ "%.2f"|format(stats.revenue) }} $</div>
+            <div class="stat-trend">Commandes payées</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Produits actifs</div>
+            <div class="stat-num">{{ stats.products }}</div>
+            <div class="stat-trend">En catalogue</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Clients</div>
+            <div class="stat-num">{{ stats.clients }}</div>
+            <div class="stat-trend">Comptes créés</div>
+        </div>
+    </div>
+
+    <!-- Graphiques -->
+    <div class="charts-grid">
+        <div class="chart-card wide">
+            <div class="chart-header">
+                <h3>Ventes des 7 derniers jours</h3>
+                <span class="chart-subtitle">Chiffre d'affaires quotidien</span>
+            </div>
+            <div class="chart-wrapper">
+                <canvas id="salesChart"></canvas>
+            </div>
+        </div>
+
+        <div class="chart-card">
+            <div class="chart-header">
+                <h3>Top 5 produits</h3>
+                <span class="chart-subtitle">Les plus vendus</span>
+            </div>
+            <div class="chart-wrapper">
+                <canvas id="topChart"></canvas>
+            </div>
+        </div>
+
+        <div class="chart-card">
+            <div class="chart-header">
+                <h3>Répartition des commandes</h3>
+                <span class="chart-subtitle">Par statut</span>
+            </div>
+            <div class="chart-wrapper">
+                <canvas id="statusChart"></canvas>
+            </div>
+        </div>
+
+        <div class="chart-card wide">
+            <div class="chart-header">
+                <h3>Volume de commandes</h3>
+                <span class="chart-subtitle">Nombre de commandes par jour</span>
+            </div>
+            <div class="chart-wrapper">
+                <canvas id="orderChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Commandes récentes -->
+    <div class="section-header">
+        <h2>Commandes récentes</h2>
+        <a href="{{ url_for('admin_orders') }}" class="link-view-all">Voir toutes →</a>
+    </div>
+
+    {% if recent %}
+    <div class="table-container">
+        <table class="admin-table">
+            <thead>
+                <tr>
+                    <th>Réf.</th>
+                    <th>Client</th>
+                    <th>Montant</th>
+                    <th>Statut</th>
+                    <th>Date</th>
+                    <th style="text-align:right;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for o in recent %}
+                <tr>
+                    <td><strong>#{{ o['id'] }}</strong></td>
+                    <td>{{ o['client'] }}</td>
+                    <td><strong>{{ "%.2f"|format(o['total']) }} $</strong></td>
+                    <td><span class="status-pill {{ o['status'] }}">{{ o['status'] }}</span></td>
+                    <td class="td-muted">{{ o['created_at'][:16] }}</td>
+                    <td style="text-align:right;white-space:nowrap;">
+    <a href="/order/{{ o['id'] }}" class="icon-btn">Détails</a>
+    <a href="/order/{{ o['id'] }}/suivi" class="icon-btn" style="background:rgba(153,85,255,0.2);color:#9955ff;">Suivi</a>
+    {% if o['latitude'] %}<a href="/admin/orders/{{ o['id'] }}/map" class="icon-btn">Carte</a>{% endif %}
+</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <p>Aucune commande pour le moment.</p>
+        <p class="empty-hint">Les nouvelles commandes apparaîtront ici.</p>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Données injectées proprement via data-attributes (évite les erreurs Jinja) -->
+<div id="chart-data"
+     data-labels='{{ labels|tojson }}'
+     data-sales='{{ sales_data|tojson }}'
+     data-orders='{{ order_counts|tojson }}'
+     data-top-labels='{{ top_labels|tojson }}'
+     data-top-qty='{{ top_qty|tojson }}'
+     data-status-labels='{{ status_labels|tojson }}'
+     data-status-data='{{ status_data|tojson }}'
+     style="display:none;"></div>
+
+<script>
+(function () {
+    const el = document.getElementById('chart-data');
+    const labels       = JSON.parse(el.dataset.labels);
+    const salesData    = JSON.parse(el.dataset.sales);
+    const orderCounts  = JSON.parse(el.dataset.orders);
+    const topLabels    = JSON.parse(el.dataset.topLabels);
+    const topQty       = JSON.parse(el.dataset.topQty);
+    const statusLabels = JSON.parse(el.dataset.statusLabels);
+    const statusData   = JSON.parse(el.dataset.statusData);
+
+    Chart.defaults.color = '#999';
+    Chart.defaults.font.family = "'Segoe UI', -apple-system, sans-serif";
+    Chart.defaults.font.size = 12;
+
+    const gridColor = 'rgba(255,255,255,0.05)';
+    const tooltipStyle = {
+        backgroundColor: '#1a0000',
+        borderColor: '#ff1a1a',
+        borderWidth: 1,
+        padding: 12,
+        titleColor: '#fff',
+        bodyColor: '#ff9999'
+    };
+
+    // 1. Ventes 7 jours
+    new Chart(document.getElementById('salesChart'), {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [{
+                data: salesData,
+                backgroundColor: 'rgba(255,26,26,0.85)',
+                borderColor: '#ff1a1a',
+                borderWidth: 0,
+                borderRadius: 6,
+                hoverBackgroundColor: '#ff1a1a',
+                maxBarThickness: 50
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: Object.assign({}, tooltipStyle, {
+                    callbacks: { label: ctx => `${Number(ctx.parsed.y).toFixed(2)} $` }
+                })
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: { callback: v => v + ' $', color: '#666' },
+                    grid: { color: gridColor },
+                    border: { display: false }
+                },
+                x: { grid: { display: false }, ticks: { color: '#666' }, border: { display: false } }
+            }
+        }
+    });
+
+    // 2. Top 5 produits
+    new Chart(document.getElementById('topChart'), {
+        type: 'bar',
+        data: {
+            labels: topLabels,
+            datasets: [{
+                data: topQty,
+                backgroundColor: [
+                    'rgba(255,26,26,0.9)',
+                    'rgba(255,60,60,0.8)',
+                    'rgba(255,100,100,0.7)',
+                    'rgba(255,150,150,0.6)',
+                    'rgba(255,200,200,0.5)'
+                ],
+                borderRadius: 6,
+                maxBarThickness: 28
+            }]
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: tooltipStyle
+            },
+            scales: {
+                x: {
+                    beginAtZero: true,
+                    ticks: { color: '#666', stepSize: 1 },
+                    grid: { color: gridColor },
+                    border: { display: false }
+                },
+                y: {
+                    ticks: { color: '#ccc', font: { size: 11 } },
+                    grid: { display: false },
+                    border: { display: false }
+                }
+            }
+        }
+    });
+
+    // 3. Statuts (doughnut)
+    const statusColors = {
+        'pending': '#ff9900',
+        'confirmed': '#00aaff',
+        'paid': '#00cc66',
+        'shipped': '#9955ff',
+        'delivered': '#00aa44',
+        'cancelled': '#666666'
+    };
+    const statusBg = statusLabels.map(s => statusColors[s] || '#ff1a1a');
+
+    new Chart(document.getElementById('statusChart'), {
+        type: 'doughnut',
+        data: {
+            labels: statusLabels,
+            datasets: [{
+                data: statusData,
+                backgroundColor: statusBg,
+                borderColor: '#1a0000',
+                borderWidth: 3,
+                hoverOffset: 8
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '65%',
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: {
+                        padding: 15,
+                        font: { size: 11 },
+                        color: '#999',
+                        usePointStyle: true,
+                        pointStyle: 'circle'
+                    }
+                },
+                tooltip: tooltipStyle
+            }
+        }
+    });
+
+    // 4. Commandes / jour
+    new Chart(document.getElementById('orderChart'), {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [{
+                data: orderCounts,
+                borderColor: '#ff1a1a',
+                backgroundColor: (ctx) => {
+                    const g = ctx.chart.ctx.createLinearGradient(0, 0, 0, 260);
+                    g.addColorStop(0, 'rgba(255,26,26,0.3)');
+                    g.addColorStop(1, 'rgba(255,26,26,0)');
+                    return g;
+                },
+                borderWidth: 2.5,
+                tension: 0.4,
+                fill: true,
+                pointBackgroundColor: '#ff1a1a',
+                pointBorderColor: '#fff',
+                pointBorderWidth: 2,
+                pointRadius: 5,
+                pointHoverRadius: 8
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false }, tooltip: tooltipStyle },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: { stepSize: 1, color: '#666' },
+                    grid: { color: gridColor },
+                    border: { display: false }
+                },
+                x: { grid: { display: false }, ticks: { color: '#666' }, border: { display: false } }
+            }
+        }
+    });
+})();
+</script>
+{% endblock %}

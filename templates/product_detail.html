@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ p['name'] }} — ELS{% endblock %}
+{% block content %}
+<div class="detail-container">
+    <div class="detail-img">
+        {% if p['image'] %}
+            <img src="{{ url_for('static', filename='images/products/' + p['image']) }}" alt="{{ p['name'] }}">
+        {% else %}<div class="no-img big">📦</div>{% endif %}
+    </div>
+    <div class="detail-info">
+        <h1>{{ p['name'] }}</h1>
+        <p class="category-tag">{{ p['category'] }}</p>
+        <p class="detail-desc">{{ p['description'] }}</p>
+        <div class="price-block big">
+            <div class="price-retail">Prix détail : <strong>{{ "%.2f"|format(p['price_retail']) }} $</strong></div>
+            <div class="price-wholesale">Prix gros (dès {{ p['min_wholesale_qty'] }} unités) : <strong>{{ "%.2f"|format(p['price_wholesale']) }} $</strong></div>
+        </div>
+        <p class="stock">Stock : {{ p['stock'] }} disponible(s)</p>
+        <form method="POST" action="{{ url_for('cart_add', pid=p['id']) }}" class="add-form big">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="number" name="qty" value="1" min="1" max="{{ p['stock'] or 999 }}" class="qty-input">
+            <button type="submit" class="btn-add">Ajouter au panier 🛒</button>
+        </form>
+        <a href="{{ url_for('home') }}" class="btn-back">← Retour</a>
+    </div>
+</div>
+{% endblock %}

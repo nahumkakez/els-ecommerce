@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="cart-container">
+    <h1>Commande #{{ o['id'] }}</h1>
+    <p class="status-line">
+        Statut : <span class="status-pill {{ o['status'] }}">{{ o['status'] }}</span> 
+        · Paiement : <span class="status-pill {{ o['payment_status'] }}">{{ o['payment_status'] }}</span>
+        {% if o['transaction_code'] %}<br><small>Code transaction : <strong>{{ o['transaction_code'] }}</strong></small>{% endif %}
+    </p>
+
+    <div style="margin:20px 0;display:flex;gap:10px;flex-wrap:wrap;">
+        <a href="{{ url_for('invoice', oid=o['id']) }}" class="btn-checkout" target="_blank">📄 Télécharger la facture</a>
+        {% if o['payment_status'] == 'unpaid' and o['payment_method'] != 'cash' %}
+            <a href="{{ url_for('payment_instructions', oid=o['id']) }}" class="btn-checkout">💳 Payer maintenant</a>
+        {% endif %}
+    </div>
+
+    <h3>Articles</h3>
+    {% for it in items %}
+    <div class="cart-item">
+        <div class="cart-info">
+            <h3>{{ it['product_name'] }}</h3>
+            <p>{{ it['quantity'] }} × {{ "%.2f"|format(it['unit_price']) }} $ ({{ it['price_type'] }})</p>
+        </div>
+        <span class="cart-line">{{ "%.2f"|format(it['line_total']) }} $</span>
+    </div>
+    {% endfor %}
+
+    <div class="cart-total">
+        <p>Sous-total : {{ "%.2f"|format(o['subtotal']) }} $</p>
+        {% if o['discount'] > 0 %}<p class="discount">Réduction : -{{ "%.2f"|format(o['discount']) }} $</p>{% endif %}
+        <p>Livraison ({{ o['delivery_zone'] }}) : {{ "%.2f"|format(o['delivery_fee']) }} $</p>
+        <h2>Total : <span>{{ "%.2f"|format(o['total']) }} $</span></h2>
+    </div>
+
+    <h3>Livraison</h3>
+    <p>{{ o['delivery_address'] }}</p>
+    {% if o['latitude'] %}
+    <a href="https://www.google.com/maps?q={{ o['latitude'] }},{{ o['longitude'] }}" target="_blank" class="btn-geo">📍 Voir sur Google Maps</a>
+{% endif %}
+</div>
+{% endblock %}
+<a href="/order/{{ o['id'] }}/suivi" class="btn-checkout" style="background:linear-gradient(135deg,#9955ff,#6633cc);">Suivre la commande</a>

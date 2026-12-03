@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Paiement — Commande #{{ o['id'] }}{% endblock %}
+{% block content %}
+<div class="payment-container">
+    <div class="payment-card">
+        <div class="payment-header">
+            <h1>💳 Finaliser le paiement</h1>
+            <p class="order-ref">Commande <strong>#{{ o['id'] }}</strong></p>
+        </div>
+
+        <div class="amount-box">
+            <p>Montant à payer</p>
+            <h2>{{ "%.2f"|format(o['total']) }} $</h2>
+            <p class="usd-note">≈ {{ "%.0f"|format(o['total'] * 2800) }} FC (taux 2800)</p>
+        </div>
+
+        {% if o['payment_method'] == 'cash' %}
+        <div class="info-box">
+            <h3>💵 Paiement à la livraison</h3>
+            <p>Vous payez en espèces au livreur à la réception de votre commande.</p>
+            <p><strong>Montant exact à préparer :</strong> {{ "%.2f"|format(o['total']) }} $</p>
+        </div>
+        <a href="{{ url_for('my_orders') }}" class="btn-checkout">Voir mes commandes</a>
+
+        {% else %}
+        <div class="instructions-box">
+            <h3>📱 Instructions {{ merchant.name }}</h3>
+            <ol class="steps-list">
+                <li>Envoyez <strong>{{ "%.2f"|format(o['total']) }} $</strong> ({{ "%.0f"|format(o['total'] * 2800) }} FC) au numéro :</li>
+            </ol>
+            <div class="phone-number">
+                <span>{{ merchant.number }}</span>
+                <small>Nom : {{ merchant.holder }}</small>
+            </div>
+            <ol class="steps-list" start="2">
+                <li>Notez le <strong>code de transaction</strong> reçu par SMS</li>
+                <li>Entrez ce code ci-dessous pour confirmer votre paiement</li>
+            </ol>
+        </div>
+
+        <form method="POST" class="tx-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label>Code de transaction reçu par SMS :</label>
+            <input type="text" name="transaction_code" placeholder="Ex: MP240314.1234.A56789" required>
+            <button type="submit" class="btn-checkout">✅ J'ai payé — Confirmer</button>
+        </form>
+        {% endif %}
+
+        <div class="payment-footer">
+            <a href="{{ url_for('my_orders') }}">← Mes commandes</a>
+            <a href="{{ url_for('order_detail', oid=o['id']) }}">Voir détails →</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

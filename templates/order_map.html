@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Carte — Commande #{{ o['id'] }}{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+{% endblock %}
+{% block content %}
+
+<div class="map-page">
+    <div class="map-header">
+        <h1>🗺️ Livraison — Commande #{{ o['id'] }}</h1>
+        <a href="{{ url_for('admin_orders') }}" class="btn-back">← Retour aux commandes</a>
+    </div>
+
+    <div class="map-layout">
+        <!-- Colonne gauche : infos -->
+        <div class="map-info">
+            <div class="info-card">
+                <h3>👤 Client</h3>
+                <p><strong>{{ o['client'] }}</strong></p>
+                <p>{{ o['email'] }}</p>
+                <p>📞 {{ o['payment_phone'] }}</p>
+            </div>
+
+            <div class="info-card">
+                <h3>📍 Livraison</h3>
+                <p><strong>Zone :</strong> {{ o['delivery_zone'] }}</p>
+                <p><strong>Adresse :</strong> {{ o['delivery_address'] }}</p>
+                {% if o['notes'] %}<p><strong>Notes :</strong> {{ o['notes'] }}</p>{% endif %}
+            </div>
+
+            <div class="info-card">
+                <h3>💰 Montant</h3>
+                <p><strong>Total :</strong> <span style="color:#ff1a1a;font-size:20px;">{{ "%.2f"|format(o['total']) }} $</span></p>
+                <p><strong>Paiement :</strong> {{ o['payment_method']|upper }} ({{ o['payment_status'] }})</p>
+                <p><strong>Statut :</strong> <span class="status-pill {{ o['status'] }}">{{ o['status'] }}</span></p>
+            </div>
+
+            <div class="info-card">
+                <h3>📦 Articles</h3>
+                {% for it in items %}
+                <p style="font-size:13px;">• {{ it['product_name'] }} × {{ it['quantity'] }}</p>
+                {% endfor %}
+            </div>
+
+            {% if o['latitude'] %}
+            <a href="https://www.google.com/maps/dir/?api=1&destination={{ o['latitude'] }},{{ o['longitude'] }}" 
+               target="_blank" class="btn-nav">
+                🧭 Lancer la navigation Google Maps
+            </a>
+            {% else %}
+            <p style="color:#ff9999;text-align:center;padding:15px;background:rgba(255,0,0,0.1);border-radius:10px;">
+                ⚠️ Le client n'a pas partagé sa position GPS
+            </p>
+            {% endif %}
+        </div>
+
+        <!-- Colonne droite : carte -->
+        <div id="map"></div>
+    </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+{% if o['latitude'] %}
+    const lat = {{ o['latitude'] }};
+    const lng = {{ o['longitude'] }};
+
+    const map = L.map('map').setView([lat, lng], 16);
+
+    // Fond de carte OpenStreetMap
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap',
+        maxZoom: 19
+    }).addTo(map);
+
+    // Icône rouge personnalisée
+    const redIcon = L.divIcon({
+        className: 'custom-marker',
+        html: '<div style="background:#ff1a1a;width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid white;box-shadow:0 4px 12px rgba(0,0,0,0.4);"><div style="width:12px;height:12px;background:white;border-radius:50%;position:absolute;top:6px;left:6px;"></div></div>',
+        iconSize: [30, 30],
+        iconAnchor: [15, 30]
+    });
+
+    // Marqueur
+    L.marker([lat, lng], { icon: redIcon }).addTo(map)
+        .bindPopup(`
+            <strong>Commande #${ {{ o['id'] }} }</strong><br>
+            ${ {{ o['client']|tojson }} }<br>
+            ${ {{ o['delivery_address']|tojson }} }
+        `)
+        .openPopup();
+
+    // Cercle de zone de livraison (rayon 100m)
+    L.circle([lat, lng], {
+        color: '#ff1a1a',
+        fillColor: '#ff1a1a',
+        fillOpacity: 0.15,
+        radius: 100
+    }).addTo(map);
+{% else %}
+    // Pas de position → carte centrée sur Lubumbashi
+    const map = L.map('map').setView([-11.6609, 27.4794], 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap'
+    }).addTo(map);
+    
+    L.marker([-11.6609, 27.4794]).addTo(map)
+        .bindPopup('<strong>Lubumbashi</strong><br>Position GPS non partagée')
+        .openPopup();
+{% endif %}
+</script>
+
+{% endblock %}

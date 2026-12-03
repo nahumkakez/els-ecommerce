@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Admin — Commandes{% endblock %}
+{% block content %}
+<div class="admin-container">
+    <h1>Gestion des commandes</h1>
+    <p style="color:#ff9999;margin-bottom:15px;">
+        Total : <strong>{{ orders|length }}</strong> commande(s)
+    </p>
+
+    <div class="filters">
+        <a href="{{ url_for('admin_orders') }}" class="filter-btn {% if not status_filter %}active{% endif %}">Toutes</a>
+        <a href="{{ url_for('admin_orders', status='pending') }}" class="filter-btn {% if status_filter=='pending' %}active{% endif %}">En attente</a>
+        <a href="{{ url_for('admin_orders', status='confirmed') }}" class="filter-btn {% if status_filter=='confirmed' %}active{% endif %}">Confirmées</a>
+        <a href="{{ url_for('admin_orders', status='paid') }}" class="filter-btn {% if status_filter=='paid' %}active{% endif %}">Payées</a>
+        <a href="{{ url_for('admin_orders', status='shipped') }}" class="filter-btn {% if status_filter=='shipped' %}active{% endif %}">Livraison</a>
+        <a href="{{ url_for('admin_orders', status='delivered') }}" class="filter-btn {% if status_filter=='delivered' %}active{% endif %}">Livrées</a>
+        <a href="{{ url_for('admin_orders', status='cancelled') }}" class="filter-btn {% if status_filter=='cancelled' %}active{% endif %}">Annulées</a>
+    </div>
+
+    {% for o in orders %}
+    <div class="admin-order-card">
+        <div class="order-header">
+            <div>
+                <strong>Commande #{{ o['id'] }}</strong>
+                <span class="status-pill {{ o['status'] }}">{{ o['status'] }}</span>
+                <span class="status-pill {{ o['payment_status'] }}">{{ o['payment_status'] }}</span>
+            </div>
+            <small>{{ o['created_at'][:16] }}</small>
+        </div>
+
+        <div class="order-body">
+            <p>Client : <strong>{{ o['client'] }}</strong> — {{ o['email'] }}</p>
+            <p>Total : <strong>{{ "%.2f"|format(o['total']) }} $</strong> — Paiement : <strong>{{ o['payment_method']|upper }}</strong></p>
+            <p>Tél : <strong>{{ o['payment_phone'] }}</strong></p>
+            <p>Zone : <strong>{{ o['delivery_zone'] }}</strong> — {{ o['delivery_address'] }}</p>
+            {% if o['notes'] %}<p>Notes : {{ o['notes'] }}</p>{% endif %}
+        </div>
+
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:15px;">
+            <a href="/order/{{ o['id'] }}" class="btn-geo" style="text-decoration:none;">Détails</a>
+            <a href="/order/{{ o['id'] }}/suivi" class="btn-geo" style="background:#9955ff;color:white;border-color:#9955ff;text-decoration:none;">Suivi</a>
+            <a href="/invoice/{{ o['id'] }}/pdf" class="btn-geo" style="background:#00cc66;color:white;border-color:#00cc66;text-decoration:none;">Facture PDF</a>
+            {% if o['latitude'] %}
+            <a href="/admin/orders/{{ o['id'] }}/map" class="btn-geo" style="text-decoration:none;">Voir sur la carte</a>
+            {% endif %}
+        </div>
+
+        {% if o['transaction_code'] and o['payment_status'] != 'paid' %}
+        <div style="background:#00cc66;padding:15px;border-radius:10px;margin:15px 0;">
+            <p style="color:white;font-weight:800;margin-bottom:10px;">
+                Code de transaction reçu : <span style="background:white;color:#00cc66;padding:3px 10px;border-radius:5px;">{{ o['transaction_code'] }}</span>
+            </p>
+            <form method="POST" action="{{ url_for('admin_confirm_payment', oid=o['id']) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn-add" style="background:white;color:#00cc66;font-size:15px;">CONFIRMER LE PAIEMENT</button>
+            </form>
+        </div>
+        {% endif %}
+
+        <form method="POST" action="{{ url_for('admin_order_status', oid=o['id']) }}" class="status-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <select name="status">
+                <option value="pending"   {% if o['status']=='pending'   %}selected{% endif %}>En attente</option>
+                <option value="confirmed" {% if o['status']=='confirmed' %}selected{% endif %}>Confirmée</option>
+                <option value="paid"      {% if o['status']=='paid'      %}selected{% endif %}>Payée</option>
+                <option value="shipped"   {% if o['status']=='shipped'   %}selected{% endif %}>En livraison</option>
+                <option value="delivered" {% if o['status']=='delivered' %}selected{% endif %}>Livrée</option>
+                <option value="cancelled" {% if o['status']=='cancelled' %}selected{% endif %}>Annulée</option>
+            </select>
+            <button type="submit" class="btn-add">Mettre à jour</button>
+        </form>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <p>Aucune commande.</p>
+        <p class="empty-hint">Les commandes apparaîtront ici quand les clients en passeront.</p>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

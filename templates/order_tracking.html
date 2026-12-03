@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Suivi — Commande #{{ o['id'] }}{% endblock %}
+{% block content %}
+<div class="tracking-container">
+
+    <div class="tracking-header">
+        <h1>Suivi de commande</h1>
+        <p class="tracking-ref">Commande <strong>#{{ o['id'] }}</strong> · {{ o['created_at'][:16] }}</p>
+    </div>
+
+    <!-- Barre de progression -->
+    <div class="tracking-progress">
+        {% set steps = ['pending', 'confirmed', 'paid', 'shipped', 'delivered'] %}
+        {% set current = steps.index(o['status']) if o['status'] in steps else 0 %}
+        {% if o['status'] == 'cancelled' %}
+            <div class="cancelled-banner">
+                Cette commande a été annulée.
+            </div>
+        {% else %}
+        <div class="progress-bar">
+            <div class="progress-fill" style="width: {{ (current / (steps|length - 1)) * 100 }}%"></div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Timeline verticale -->
+    <div class="timeline">
+
+        <div class="timeline-step {% if current >= 0 %}done{% endif %}">
+            <div class="timeline-dot"></div>
+            <div class="timeline-content">
+                <h3>Commande reçue</h3>
+                <p>Votre commande a été enregistrée par ELS.</p>
+                <span class="timeline-time">{{ o['created_at'][:16] }}</span>
+            </div>
+        </div>
+
+        <div class="timeline-step {% if current >= 1 %}done{% endif %}">
+            <div class="timeline-dot"></div>
+            <div class="timeline-content">
+                <h3>Confirmée par ELS</h3>
+                <p>Notre équipe a vérifié la disponibilité des produits.</p>
+            </div>
+        </div>
+
+        <div class="timeline-step {% if current >= 2 %}done{% endif %}">
+            <div class="timeline-dot"></div>
+            <div class="timeline-content">
+                <h3>Paiement validé</h3>
+                <p>Votre paiement a été confirmé.</p>
+                {% if o['transaction_code'] %}
+                <span class="timeline-code">Code : {{ o['transaction_code'] }}</span>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="timeline-step {% if current >= 3 %}done{% endif %}">
+            <div class="timeline-dot"></div>
+            <div class="timeline-content">
+                <h3>En livraison</h3>
+                <p>Votre colis est en route vers {{ o['delivery_zone'] }}.</p>
+            </div>
+        </div>
+
+        <div class="timeline-step {% if current >= 4 %}done{% endif %}">
+            <div class="timeline-dot"></div>
+            <div class="timeline-content">
+                <h3>Livrée</h3>
+                <p>Commande livrée à {{ o['delivery_address'] }}.</p>
+                {% if o['validated_at'] %}
+                <span class="timeline-time">{{ o['validated_at'][:16] }}</span>
+                {% endif %}
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Récap articles -->
+    <div class="tracking-summary">
+        <h3>Récapitulatif</h3>
+        {% for it in items %}
+        <div class="tracking-item">
+            <span>{{ it['product_name'] }} × {{ it['quantity'] }}</span>
+            <span>{{ "%.2f"|format(it['line_total']) }} $</span>
+        </div>
+        {% endfor %}
+        <div class="tracking-total">
+            Total : <strong>{{ "%.2f"|format(o['total']) }} $</strong>
+        </div>
+    </div>
+
+    <div class="tracking-actions">
+        <a href="{{ url_for('order_detail', oid=o['id']) }}" class="btn-secondary">← Détails commande</a>
+        <a href="{{ url_for('invoice_pdf', oid=o['id']) }}" class="btn-primary">Télécharger la facture</a>
+    </div>
+
+</div>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="success-container">
+    <div class="success-icon">✅</div>
+    <h1>Commande #{{ o['id'] }} enregistrée !</h1>
+    <p>Merci pour votre commande. Un administrateur va la <strong>valider</strong> sous peu.</p>
+    <div class="order-summary-box">
+        <p><strong>Total :</strong> {{ "%.2f"|format(o['total']) }} $</p>
+        <p><strong>Paiement :</strong> {{ o['payment_method']|upper }}</p>
+        <p><strong>Zone :</strong> {{ o['delivery_zone'] }}</p>
+        <p><strong>Statut :</strong> <span class="status-pill {{ o['status'] }}">{{ o['status'] }}</span></p>
+    </div>
+    <a href="{{ url_for('my_orders') }}" class="btn-checkout">Voir mes commandes</a>
+</div>
+{% endblock %}

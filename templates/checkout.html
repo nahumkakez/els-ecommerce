@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Commande — ELS{% endblock %}
+{% block content %}
+<div class="checkout-container">
+    <h1>Finaliser la commande</h1>
+    <div class="checkout-grid">
+        <form method="POST" class="checkout-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="latitude" id="lat">
+            <input type="hidden" name="longitude" id="lng">
+
+            <h3> Livraison</h3>
+            <label>Zone de livraison</label>
+            <select name="zone" id="zone-select" required onchange="updateTotal()">
+                <option value="">— Choisir —</option>
+                {% for z, fee in zones.items() %}
+                    <option value="{{ z }}" data-fee="{{ fee }}">{{ z }} — {{ "%.2f"|format(fee) }} $</option>
+                {% endfor %}
+            </select>
+
+            <label>Adresse précise</label>
+            <input type="text" name="address" placeholder="Ex: Avenue Kasa-Vubu n°15, Q. Bel-Air" required>
+
+            <label>Téléphone</label>
+            <input type="tel" name="phone" placeholder="+243 970 000 000" required>
+
+            <button type="button" class="btn-geo" onclick="getLocation()">📡 Utiliser ma position GPS</button>
+            <p id="geo-status" class="geo-status"></p>
+
+            <h3> Paiement</h3>
+            <label>Mode de paiement</label>
+            <div class="pay-methods">
+                <label class="pay-opt"><input type="radio" name="payment_method" value="mpesa" required> 📱 M-Pesa</label>
+                <label class="pay-opt"><input type="radio" name="payment_method" value="airtel"> 📱 Airtel Money</label>
+                <label class="pay-opt"><input type="radio" name="payment_method" value="orange"> 📱 Orange Money</label>
+                <label class="pay-opt"><input type="radio" name="payment_method" value="cash"> 💵 Paiement à la livraison</label>
+            </div>
+
+            <label>Notes (optionnel)</label>
+            <textarea name="notes" rows="2" placeholder="Instructions pour le livreur..."></textarea>
+
+            <button type="submit" class="btn-checkout">Confirmer la commande ✅</button>
+        </form>
+
+        <div class="checkout-summary">
+            <h3>Récapitulatif</h3>
+            {% for it in items %}
+            <div class="summary-line">
+                <span>{{ it.name }} × {{ it.qty }}</span>
+                <span>{{ "%.2f"|format(it.line_total) }} $</span>
+            </div>
+            {% endfor %}
+            <hr>
+            <div class="summary-line"><span>Sous-total</span><span>{{ "%.2f"|format(subtotal) }} $</span></div>
+            {% if discount > 0 %}<div class="summary-line discount"><span>Réduction gros</span><span>-{{ "%.2f"|format(discount) }} $</span></div>{% endif %}
+            <div class="summary-line"><span>Livraison</span><span id="fee-display">—</span></div>
+            <hr>
+            <div class="summary-line total"><span>TOTAL</span><span id="total-display">{{ "%.2f"|format(total) }} $</span></div>
+        </div>
+    </div>
+</div>
+
+<script>
+const subtotal = {{ total }};
+function updateTotal() {
+    const sel = document.getElementById('zone-select');
+    const opt = sel.options[sel.selectedIndex];
+    const fee = parseFloat(opt.dataset.fee || 0);
+    document.getElementById('fee-display').textContent = fee.toFixed(2) + ' $';
+    document.getElementById('total-display').textContent = (subtotal + fee).toFixed(2) + ' $';
+}
+function getLocation() {
+    const s = document.getElementById('geo-status');
+    if (!navigator.geolocation) { s.textContent = '❌ Géolocalisation non supportée'; return; }
+    s.textContent = ' Localisation...';
+    navigator.geolocation.getCurrentPosition(
+        pos => {
+            document.getElementById('lat').value = pos.coords.latitude;
+            document.getElementById('lng').value = pos.coords.longitude;
+            s.textContent = ` Position enregistrée (${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)})`;
+        },
+        err => { s.textContent = '❌ ' + err.message; }
+    );
+}
+</script>
+{% endblock %}

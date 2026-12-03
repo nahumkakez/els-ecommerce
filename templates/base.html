@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>{% block title %}ELS Store{% endblock %}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+{% block head %}{% endblock %}
+</head>
+<body>
+<nav class="navbar">
+    <a href="{{ url_for('home') }}" class="logo-container" style="text-decoration:none;">
+        <div class="logo-circle">
+            <span class="logo-letter">E</span><span class="logo-letter">L</span><span class="logo-letter">S</span>
+        </div>
+        <span class="brand-name">ELS Store</span>
+    </a>
+    <div class="nav-links">
+        {% if session.user_id %}
+            <a href="{{ url_for('home') }}">Boutique</a>
+            <a href="{{ url_for('my_orders') }}">Mes commandes</a>
+            <a href="{{ url_for('cart') }}" class="cart-btn">🛒 Panier
+                {% if cart_count %}<span class="badge">{{ cart_count }}</span>{% endif %}
+            </a>
+            {% if is_admin %}<a href="{{ url_for('admin_dashboard') }}" class="admin-link">⚙ Admin</a>{% endif %}
+            <span class="user-tag">👤 {{ session.user_name }}</span>
+            <a href="{{ url_for('logout') }}" class="logout-btn">Déconnexion</a>
+        {% endif %}
+    </div>
+</nav>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% for cat, msg in messages %}
+        <div class="flash {{ cat }}">{{ msg }}</div>
+    {% endfor %}
+{% endwith %}
+
+{% block content %}{% endblock %}
+
+<footer class="footer">© 2026 ELS Entreprise — Lubumbashi, RDC</footer>
+</body>
+</html>
