@@ -767,3 +767,72 @@ if __name__ == "__main__":
     app.run(debug=False, host="0.0.0.0", port=port, use_reloader=False)
 else:
     init_db()
+    def seed_products_if_empty():
+    
+    conn = get_db()
+    count = conn.execute("SELECT COUNT(*) c FROM products WHERE active=1").fetchone()["c"]
+    if count > 0:
+        conn.close()
+        return
+    print(f"📦 Base vide, insertion de 34 produits...")
+    
+    products = [
+        # (nom, description, catégorie, prix détail, prix gros, min gros, image, stock)
+        ("Poudre à lever CALISA 1,2kg", "Poudre à lever en sachet de 1,2kg.", "Épicerie", 10.90, 8.85, 10, "calisa_1_2kg.jpg", 50),
+        ("Poudre à lever PERDIX 1,1kg", "Poudre à lever en sachet de 1,1kg.", "Épicerie", 11.34, 9.20, 10, "perdix_1_1kg.jpg", 50),
+        ("Mayonnaise ALBONA 500ml", "Mayonnaise aux œufs, pot 500ml.", "Sauces", 7.35, 6.05, 12, "albona_500ml.jpg", 100),
+        ("Moutarde fine REGINA 435g", "Moutarde de Dijon, 435g.", "Sauces", 4.41, 3.55, 12, "regina_moutarde_435g.jpg", 100),
+        ("Œufs fermiers 30 pièces", "Plateau de 30 œufs fermiers.", "Alimentation", 15.40, 13.50, 5, "oeufs_fermiers_30.jpg", 200),
+        ("Beurre PRÉSIDENT 200g", "Beurre de qualité, 200g.", "Crèmerie", 10.90, 8.20, 6, "president_200g.jpg", 80),
+        ("Beurre NUTRIAS 200g", "Beurre non salé, 200g.", "Crèmerie", 11.10, 9.00, 6, "nutrias_200g.jpg", 80),
+        ("Mayonnaise fine REGINA 850g", "Sauce mayonnaise fine, 850g.", "Sauces", 4.53, 3.65, 12, "regina_mayo_850g.jpg", 100),
+        ("Lessive OMO Ba 500g", "Lessive en poudre, 500g.", "Hygiène", 21.25, 18.00, 10, "omo_ba_500g.jpg", 120),
+        ("Sardines Bon Appétit 125g", "Sardines à l'huile, 125g.", "Conserves", 2.62, 2.35, 20, "sardines_huile_125g.jpg", 200),
+        ("Mayonnaise ALBONA 500ml", "Mayonnaise onctueuse, 500ml.", "Sauces", 7.75, 6.50, 12, "mayonnaise_albona_500ml.jpg", 80),
+        ("Pétales de maïs EVERYDAY 375g", "Céréales pétales de maïs, 375g.", "Petit-déjeuner", 8.60, 7.20, 10, "petales_mais_375g.jpg", 100),
+        ("Macaroni EVERYDAY 500g", "Pâtes macaroni, 500g.", "Pâtes", 4.65, 3.90, 15, "macaroni_500g.jpg", 150),
+        ("Huile de tournesol BL 5L", "Bidon d'huile 5 litres.", "Huiles", 45.10, 40.00, 6, "huile_tournesol_5l.jpg", 60),
+        ("Barre chocolatée TWIX 50g", "Twix caramel, 50g.", "Confiserie", 2.60, 2.20, 24, "twix_50g.jpg", 200),
+        ("Barre chocolatée MARS 51g", "Mars, 51g.", "Confiserie", 2.79, 2.40, 24, "mars_51g.jpg", 200),
+        ("Tablette chocolat MILKA 100g", "Chocolat au lait, 100g.", "Confiserie", 5.59, 4.80, 20, "milka_100g.jpg", 150),
+        ("Chocolat FERRERO ROCHER 30g", "Ferrero Rocher, 30g.", "Confiserie", 39.46, 35.00, 6, "ferrero_rocher_30g.jpg", 50),
+        ("Chocolat KINDER Joy 20g", "Kinder Joy, 20g.", "Confiserie", 4.32, 3.75, 24, "kinder_joy_20g.jpg", 150),
+        ("Crème glacée fraise KWAILY 500ml", "Glace fraise, 500ml.", "Surgelés", 11.00, 9.50, 8, "creme_fraise_500ml.jpg", 60),
+        ("Crème glacée chocolat KWAILY 500ml", "Glace chocolat, 500ml.", "Surgelés", 11.25, 9.75, 8, "creme_chocolat_500ml.jpg", 60),
+        ("Bière HEINEKEN 50cl", "Heineken, 50cl.", "Boissons", 5.30, 4.60, 24, "biere_heineken_50cl.jpg", 200),
+        ("Vodka ENERGY Waragi 25cl", "Waragi Shaka, 25cl.", "Boissons", 3.25, 2.80, 24, "vodka_waragi_25cl.jpg", 120),
+        ("Bière SKOL 50cl", "Skol, 50cl.", "Boissons", 4.30, 3.75, 24, "biere_skol_50cl.jpg", 200),
+        ("Champagne MOËT & CHANDON 75cl", "Brut impérial, 75cl.", "Vins & Spiritueux", 141.30, 130.00, 3, "champagne_moet_75cl.jpg", 20),
+        ("Vin Blanc MARTINI 75cl", "Martini blanc, 75cl.", "Vins & Spiritueux", 26.50, 24.00, 6, "vin_blanc_martini_75cl.jpg", 40),
+        ("Gel WC EUCALYPTUS 5L", "Gel nettoyant WC, 5L.", "Hygiène", 8.05, 7.00, 6, "gel_wc_eucalyptus_5l.jpg", 60),
+        ("Gel WC CITRON 5L", "Gel nettoyant WC, 5L.", "Hygiène", 8.50, 7.40, 6, "gel_wc_citron_5l.jpg", 60),
+        ("Congélateur 1 porte FAST COOLING", "Congélateur horizontal 1 porte.", "Électroménager", 350.00, 320.00, 3, "congelateur_1p.jpg", 15),
+        ("Congélateur 2 portes FAST COOLING", "Congélateur horizontal 2 portes.", "Électroménager", 520.00, 480.00, 3, "congelateur_2p.jpg", 10),
+        ("TV LED 43\" 4K UHD Bluetooth", "TV LED 43 pouces 4K.", "Électronique", 285.00, 260.00, 3, "tv_43_rocher.jpg", 25),
+        ("TV LED 43\" Live Smart", "TV LED 43 pouces Live.", "Électronique", 295.00, 270.00, 3, "tv_43_live.jpg", 25),
+        ("Huile végétale REGINA 5L", "Huile enrichie A-E, 5L.", "Huiles", 25.00, 22.00, 6, "huile_regina_5l.jpg", 80),
+        ("TV LED SIMBA 43\" Smart", "TV LED 43 pouces SIMBA.", "Électronique", 275.00, 250.00, 3, "tv_simba.jpg", 25),
+    ]
+    
+    for p in products:
+        conn.execute("""INSERT INTO products
+            (name, description, category, price_retail, price_wholesale,
+             min_wholesale_qty, image, stock, active)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)""", p)
+    conn.commit()
+    conn.close()
+    print(f"✅ 34 produits insérés")
+
+
+def seed_admin_if_missing():
+    """Crée le compte admin si absent."""
+    conn = get_db()
+    admin = conn.execute("SELECT id FROM users WHERE role='admin'").fetchone()
+    if not admin:
+        conn.execute(
+            "INSERT INTO users(name,email,password,phone,role) VALUES (?,?,?,?,?)",
+            ("Admin ELS", "admin@els.cd", generate_password_hash("admin123"), "+243970000000", "admin")
+        )
+        conn.commit()
+        print("✅ Admin créé")
+    conn.close()
