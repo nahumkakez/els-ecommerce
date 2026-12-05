@@ -382,17 +382,17 @@ def checkout():
                         VALUES (?,?,?,?,?,?,?)""",
                         (order_id, it["id"], it["name"], it["qty"],
                          it["unit_price"], it["price_type"], it["line_total"]))
-        except Exception as e:
-            flash(f"Erreur : {e}", "error")
-            return redirect(url_for("cart"))
-        finally:
+                except Exception as e:
+            conn.rollback()
             conn.close()
-
-        session["cart"] = {}
-        return redirect(url_for("payment_instructions", oid=order_id))
-
-    return render_template("checkout.html", items=items, subtotal=subtotal, discount=discount, total=total)
-
+            print(f"ERREUR COMMANDE: {e}")
+            # Si c'est une erreur de clé étrangère (utilisateur supprimé de la base)
+            if "FOREIGN KEY" in str(e):
+                session.clear()
+                flash("Votre session a expiré. Veuillez vous reconnecter.", "error")
+                return redirect(url_for("login"))
+            flash("Erreur lors de la commande. Veuillez réessayer.", "error")
+            return redirect(url_for("checkout"))
 @app.route("/order/success/<int:oid>")
 @login_required
 def order_success(oid):
