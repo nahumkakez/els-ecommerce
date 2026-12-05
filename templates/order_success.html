@@ -6,6 +6,9 @@
     <p>Merci pour votre commande. Un administrateur va la <strong>valider</strong> sous peu.</p>
     <div class="order-summary-box">
         <p><strong>Total :</strong> {{ "%.2f"|format(o['total']) }} $</p>
+        <span style="font-size:11px;color:#aaa;display:block;">
+    ≈ {{ "{:,.0f}".format(PRIX * EXCHANGE_RATE).replace(',', ' ') }} FC
+</span>
         <p><strong>Paiement :</strong> {{ o['payment_method']|upper }}</p>
         <p><strong>Zone :</strong> {{ o['delivery_zone'] }}</p>
         <p><strong>Statut :</strong> <span class="status-pill {{ o['status'] }}">{{ o['status'] }}</span></p>

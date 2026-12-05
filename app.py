@@ -11,13 +11,35 @@ from werkzeug.utils import secure_filename
 import sqlite3, os, secrets
 from functools import wraps
 from datetime import datetime
-
+# Taux de change USD → FC (Franc Congolais)
+EXCHANGE_RATE_FC = 2300
 app = Flask(__name__)
 import os
 app.secret_key = os.environ.get("SECRET_KEY", "els-secret-key-fixe-production-2024-xyz789")
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-
+@app.after_request
+def security_headers(response):
+    """Ajoute des headers de sécurité à toutes les réponses."""
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    response.headers["X-XSS-Protection"] = "1; mode=block"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "geolocation=(self), microphone=(), camera=()"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; "
+        "style-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net; "
+        "script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net; "
+        "img-src 'self' data: https://*.tile.openstreetmap.org; "
+        "font-src 'self'"
+    )
+    return response
+@app.before_request
+def force_https():
+    """Force HTTPS en production (Render)."""
+    if os.environ.get("RENDER") and not request.is_secure:
+        url = request.url.replace("http://", "https://", 1)
+        return redirect(url, code=301)
 DB = "els.db"
 UPLOAD_FOLDER = os.path.join("static", "images", "products")
 ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
@@ -176,10 +198,13 @@ def build_cart_data():
 # ---------- CONTEXT ----------
 @app.context_processor
 def inject():
-    return dict(csrf_token=csrf_token, zones=DELIVERY_ZONES,
-                cart_count=sum(session.get("cart", {}).values()),
-                is_admin=session.get("role") == "admin")
-
+    return dict(
+        csrf_token=csrf_token,
+        zones=DELIVERY_ZONES,
+        cart_count=sum(session.get("cart", {}).values()),
+        is_admin=session.get("role") == "admin",
+        EXCHANGE_RATE=EXCHANGE_RATE_FC
+    )
 # ---------- ROUTES CLIENT ----------
 @app.route("/")
 @login_required
@@ -209,21 +234,42 @@ def product_detail(pid):
     if not p: abort(404)
     return render_template("product_detail.html", p=p)
 
+# Stockage en mémoire des tentatives de login (par email)
+LOGIN_ATTEMPTS = {}
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
+        
+        # Vérifie le nombre de tentatives récentes
+        now = datetime.now()
+        attempts = LOGIN_ATTEMPTS.get(email, [])
+        # Garde uniquement les tentatives des 15 dernières minutes
+        attempts = [t for t in attempts if (now - t).total_seconds() < 900]
+        
+        if len(attempts) >= 5:
+            flash("Trop de tentatives. Réessayez dans 15 minutes.", "error")
+            return render_template("login.html")
+        
         conn = get_db()
         user = conn.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
         conn.close()
+        
         if user and check_password_hash(user["password"], password):
+            LOGIN_ATTEMPTS.pop(email, None)
             session.clear()
             session["user_id"] = user["id"]
             session["user_name"] = user["name"]
             session["role"] = user["role"]
             return redirect(url_for("home"))
-        flash("Email ou mot de passe incorrect", "error")
+        else:
+            attempts.append(now)
+            LOGIN_ATTEMPTS[email] = attempts
+            remaining = 5 - len(attempts)
+            flash(f"Identifiants incorrects. {remaining} tentative(s) restante(s).", "error")
+    
     return render_template("login.html")
 
 @app.route("/register", methods=["GET", "POST"])
@@ -357,9 +403,9 @@ def order_success(oid):
     return render_template("order_success.html", o=o)
 # ---------- PAIEMENT MOBILE MONEY ----------
 MERCHANT_NUMBERS = {
-    "mpesa":  {"name": "M-Pesa", "number": "+243 970 123 456", "holder": "ELS Entreprise"},
-    "airtel": {"name": "Airtel Money", "number": "+243 991 234 567", "holder": "ELS Entreprise"},
-    "orange": {"name": "Orange Money", "number": "+243 899 345 678", "holder": "ELS Entreprise"},
+    "mpesa":  {"name": "M-Pesa", "number": "+243 ", "holder": "ELS Entreprise"},
+    "airtel": {"name": "Airtel Money", "number": "+243 999536725", "holder": "ELS Entreprise"},
+    "orange": {"name": "Orange Money", "number": "+243 ", "holder": "ELS Entreprise"},
     "cash":   {"name": "Paiement à la livraison", "number": "—", "holder": "—"},
 }
 
@@ -761,23 +807,19 @@ def order_tracking(oid):
     items = conn.execute("SELECT * FROM order_items WHERE order_id=?", (oid,)).fetchall()
     conn.close()
     return render_template("order_tracking.html", o=o, items=items)
-if __name__ == "__main__":
-    init_db()
-    port = int(os.environ.get("PORT", 5678))
-    app.run(debug=False, host="0.0.0.0", port=port, use_reloader=False)
-else:
-    init_db()
-    def seed_products_if_empty():
-    
+# ============================================================
+# FONCTIONS D'INITIALISATION (à placer AVANT if __name__)
+# ============================================================
+def seed_products_if_empty():
+    """Ajoute les 34 produits si la base est vide."""
     conn = get_db()
     count = conn.execute("SELECT COUNT(*) c FROM products WHERE active=1").fetchone()["c"]
     if count > 0:
         conn.close()
         return
-    print(f"📦 Base vide, insertion de 34 produits...")
-    
+    print("Base vide, insertion de 34 produits...")
+
     products = [
-        # (nom, description, catégorie, prix détail, prix gros, min gros, image, stock)
         ("Poudre à lever CALISA 1,2kg", "Poudre à lever en sachet de 1,2kg.", "Épicerie", 10.90, 8.85, 10, "calisa_1_2kg.jpg", 50),
         ("Poudre à lever PERDIX 1,1kg", "Poudre à lever en sachet de 1,1kg.", "Épicerie", 11.34, 9.20, 10, "perdix_1_1kg.jpg", 50),
         ("Mayonnaise ALBONA 500ml", "Mayonnaise aux œufs, pot 500ml.", "Sauces", 7.35, 6.05, 12, "albona_500ml.jpg", 100),
@@ -788,7 +830,7 @@ else:
         ("Mayonnaise fine REGINA 850g", "Sauce mayonnaise fine, 850g.", "Sauces", 4.53, 3.65, 12, "regina_mayo_850g.jpg", 100),
         ("Lessive OMO Ba 500g", "Lessive en poudre, 500g.", "Hygiène", 21.25, 18.00, 10, "omo_ba_500g.jpg", 120),
         ("Sardines Bon Appétit 125g", "Sardines à l'huile, 125g.", "Conserves", 2.62, 2.35, 20, "sardines_huile_125g.jpg", 200),
-        ("Mayonnaise ALBONA 500ml", "Mayonnaise onctueuse, 500ml.", "Sauces", 7.75, 6.50, 12, "mayonnaise_albona_500ml.jpg", 80),
+        ("Mayonnaise ALBONA 500ml (2)", "Mayonnaise onctueuse, 500ml.", "Sauces", 7.75, 6.50, 12, "mayonnaise_albona_500ml.jpg", 80),
         ("Pétales de maïs EVERYDAY 375g", "Céréales pétales de maïs, 375g.", "Petit-déjeuner", 8.60, 7.20, 10, "petales_mais_375g.jpg", 100),
         ("Macaroni EVERYDAY 500g", "Pâtes macaroni, 500g.", "Pâtes", 4.65, 3.90, 15, "macaroni_500g.jpg", 150),
         ("Huile de tournesol BL 5L", "Bidon d'huile 5 litres.", "Huiles", 45.10, 40.00, 6, "huile_tournesol_5l.jpg", 60),
@@ -808,12 +850,12 @@ else:
         ("Gel WC CITRON 5L", "Gel nettoyant WC, 5L.", "Hygiène", 8.50, 7.40, 6, "gel_wc_citron_5l.jpg", 60),
         ("Congélateur 1 porte FAST COOLING", "Congélateur horizontal 1 porte.", "Électroménager", 350.00, 320.00, 3, "congelateur_1p.jpg", 15),
         ("Congélateur 2 portes FAST COOLING", "Congélateur horizontal 2 portes.", "Électroménager", 520.00, 480.00, 3, "congelateur_2p.jpg", 10),
-        ("TV LED 43\" 4K UHD Bluetooth", "TV LED 43 pouces 4K.", "Électronique", 285.00, 260.00, 3, "tv_43_rocher.jpg", 25),
-        ("TV LED 43\" Live Smart", "TV LED 43 pouces Live.", "Électronique", 295.00, 270.00, 3, "tv_43_live.jpg", 25),
+        ("TV LED 43 4K UHD Bluetooth", "TV LED 43 pouces 4K.", "Électronique", 285.00, 260.00, 3, "tv_43_rocher.jpg", 25),
+        ("TV LED 43 Live Smart", "TV LED 43 pouces Live.", "Électronique", 295.00, 270.00, 3, "tv_43_live.jpg", 25),
         ("Huile végétale REGINA 5L", "Huile enrichie A-E, 5L.", "Huiles", 25.00, 22.00, 6, "huile_regina_5l.jpg", 80),
-        ("TV LED SIMBA 43\" Smart", "TV LED 43 pouces SIMBA.", "Électronique", 275.00, 250.00, 3, "tv_simba.jpg", 25),
+        ("TV LED SIMBA 43 Smart", "TV LED 43 pouces SIMBA.", "Électronique", 275.00, 250.00, 3, "tv_simba.jpg", 25),
     ]
-    
+
     for p in products:
         conn.execute("""INSERT INTO products
             (name, description, category, price_retail, price_wholesale,
@@ -821,11 +863,11 @@ else:
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)""", p)
     conn.commit()
     conn.close()
-    print(f"✅ 34 produits insérés")
+    print("OK - 34 produits inseres")
 
 
 def seed_admin_if_missing():
-    """Crée le compte admin si absent."""
+    """Cree le compte admin si absent."""
     conn = get_db()
     admin = conn.execute("SELECT id FROM users WHERE role='admin'").fetchone()
     if not admin:
@@ -834,5 +876,137 @@ def seed_admin_if_missing():
             ("Admin ELS", "admin@els.cd", generate_password_hash("admin123"), "+243970000000", "admin")
         )
         conn.commit()
-        print("✅ Admin créé")
+        print("OK - Admin cree")
     conn.close()
+
+# ============================================================
+# CHANGER MOT DE PASSE
+# ============================================================
+@app.route("/account/password", methods=["GET", "POST"])
+@login_required
+def change_password():
+    if request.method == "POST":
+        check_csrf()
+        current = request.form.get("current_password", "")
+        new = request.form.get("new_password", "")
+        confirm = request.form.get("confirm_password", "")
+        
+        if not current or not new or not confirm:
+            flash("Tous les champs sont obligatoires", "error")
+            return redirect(url_for("change_password"))
+        
+        if new != confirm:
+            flash("Les nouveaux mots de passe ne correspondent pas", "error")
+            return redirect(url_for("change_password"))
+        
+        if len(new) < 8:
+            flash("Le mot de passe doit contenir au moins 8 caractères", "error")
+            return redirect(url_for("change_password"))
+        
+        conn = get_db()
+        user = conn.execute("SELECT * FROM users WHERE id=?", (session["user_id"],)).fetchone()
+        
+        if not user or not check_password_hash(user["password"], current):
+            conn.close()
+            flash("Mot de passe actuel incorrect", "error")
+            return redirect(url_for("change_password"))
+        
+        conn.execute("UPDATE users SET password=? WHERE id=?",
+                     (generate_password_hash(new), session["user_id"]))
+        conn.commit()
+        conn.close()
+        
+        flash("Mot de passe modifié avec succès", "success")
+        return redirect(url_for("home"))
+    
+    return render_template("change_password.html")
+# ============================================================
+# POINT D'ENTREE (TOUJOURS A LA FIN DU FICHIER)
+# ============================================================
+# ============================================================
+# MOT DE PASSE OUBLIÉ + RÉINITIALISATION
+# ============================================================
+@app.route("/forgot-password", methods=["GET", "POST"])
+def forgot_password():
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        conn = get_db()
+        user = conn.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
+        
+        if user:
+            token = secrets.token_urlsafe(32)
+            expires = (datetime.now() + timedelta(hours=1)).isoformat()
+            
+            # Table pour stocker les tokens
+            conn.execute("""CREATE TABLE IF NOT EXISTS password_resets(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                token TEXT UNIQUE NOT NULL,
+                expires_at TEXT NOT NULL,
+                used INTEGER DEFAULT 0
+            )""")
+            conn.execute("INSERT INTO password_resets(user_id, token, expires_at) VALUES (?,?,?)",
+                         (user["id"], token, expires))
+            conn.commit()
+            
+            reset_link = url_for("reset_password", token=token, _external=True)
+            print(f"\n=== LIEN DE RÉINITIALISATION ===\n{reset_link}\n================================\n")
+        
+        conn.close()
+        # Message neutre (ne révèle pas si l'email existe)
+        flash("Si un compte existe avec cet email, un lien a été généré.", "success")
+        return redirect(url_for("login"))
+    
+    return render_template("forgot_password.html")
+
+
+@app.route("/reset-password/<token>", methods=["GET", "POST"])
+def reset_password(token):
+    conn = get_db()
+    try:
+        conn.execute("""CREATE TABLE IF NOT EXISTS password_resets(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            token TEXT UNIQUE NOT NULL,
+            expires_at TEXT NOT NULL,
+            used INTEGER DEFAULT 0
+        )""")
+        conn.commit()
+        reset = conn.execute("""
+            SELECT * FROM password_resets
+            WHERE token=? AND used=0 AND expires_at > ?
+        """, (token, datetime.now().isoformat())).fetchone()
+    except Exception:
+        reset = None
+    
+    if not reset:
+        conn.close()
+        flash("Lien invalide ou expiré", "error")
+        return redirect(url_for("login"))
+    
+    if request.method == "POST":
+        new = request.form.get("new_password", "")
+        confirm = request.form.get("confirm_password", "")
+        
+        if new != confirm or len(new) < 8:
+            flash("Mots de passe invalides (min 8 caractères)", "error")
+            conn.close()
+            return redirect(url_for("reset_password", token=token))
+        
+        conn.execute("UPDATE users SET password=? WHERE id=?",
+                     (generate_password_hash(new), reset["user_id"]))
+        conn.execute("UPDATE password_resets SET used=1 WHERE id=?", (reset["id"],))
+        conn.commit()
+        conn.close()
+        
+        flash("Mot de passe réinitialisé. Connectez-vous.", "success")
+        return redirect(url_for("login"))
+    
+    conn.close()
+    return render_template("reset_password.html", token=token)
+if __name__ == "__main__":
+    init_db()
+    seed_products_if_empty()
+    seed_admin_if_missing()
+    port = int(os.environ.get("PORT", 5678))
+    app.run(debug=False, host="0.0.0.0", port=port, use_reloader=False)

@@ -1,27 +1,51 @@
 {% extends "base.html" %}
-{% block title %}{{ p['name'] }} — ELS{% endblock %}
+{% block title %}{{ p['name'] }} — ELS Store{% endblock %}
 {% block content %}
 <div class="detail-container">
     <div class="detail-img">
         {% if p['image'] %}
             <img src="{{ url_for('static', filename='images/products/' + p['image']) }}" alt="{{ p['name'] }}">
-        {% else %}<div class="no-img big">📦</div>{% endif %}
+        {% else %}
+            <div class="no-img big">Produit</div>
+        {% endif %}
     </div>
+
     <div class="detail-info">
         <h1>{{ p['name'] }}</h1>
-        <p class="category-tag">{{ p['category'] }}</p>
+        <span class="category-tag">{{ p['category'] }}</span>
+
         <p class="detail-desc">{{ p['description'] }}</p>
+
         <div class="price-block big">
-            <div class="price-retail">Prix détail : <strong>{{ "%.2f"|format(p['price_retail']) }} $</strong></div>
-            <div class="price-wholesale">Prix gros (dès {{ p['min_wholesale_qty'] }} unités) : <strong>{{ "%.2f"|format(p['price_wholesale']) }} $</strong></div>
+            <div class="price-retail">
+                Prix détail : <strong>{{ "%.2f"|format(p['price_retail']) }} $</strong>
+                <span style="font-size:13px;color:#aaa;display:block;margin-top:4px;">
+                    ≈ {{ "{:,.0f}".format(p['price_retail'] * EXCHANGE_RATE).replace(',', ' ') }} FC
+                </span>
+            </div>
+            <div class="price-wholesale" style="margin-top:15px;">
+                Prix gros (dès {{ p['min_wholesale_qty'] }} unités) : <strong>{{ "%.2f"|format(p['price_wholesale']) }} $</strong>
+                <span style="font-size:13px;color:#aaa;display:block;margin-top:4px;">
+                    ≈ {{ "{:,.0f}".format(p['price_wholesale'] * EXCHANGE_RATE).replace(',', ' ') }} FC
+                </span>
+            </div>
         </div>
-        <p class="stock">Stock : {{ p['stock'] }} disponible(s)</p>
+
+        <p class="stock">
+            {% if p['stock'] > 0 %}
+                En stock : {{ p['stock'] }} disponible(s)
+            {% else %}
+                Rupture de stock
+            {% endif %}
+        </p>
+
         <form method="POST" action="{{ url_for('cart_add', pid=p['id']) }}" class="add-form big">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="number" name="qty" value="1" min="1" max="{{ p['stock'] or 999 }}" class="qty-input">
-            <button type="submit" class="btn-add">Ajouter au panier 🛒</button>
+            <button type="submit" class="btn-add">Ajouter au panier</button>
         </form>
-        <a href="{{ url_for('home') }}" class="btn-back">← Retour</a>
+
+        <a href="{{ url_for('home') }}" class="btn-back">Retour à la boutique</a>
     </div>
 </div>
 {% endblock %}

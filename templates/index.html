@@ -4,7 +4,7 @@
 
 <section class="hero">
     <h1>Produits <span>ELS</span> — Lubumbashi</h1>
-    <p>Prix détail & gros · Livraison à domicile · Paiement Mobile Money</p>
+    <p>Prix détail et gros · Livraison à domicile · Paiement Mobile Money</p>
 </section>
 
 <form class="search-bar" method="GET">
@@ -15,7 +15,7 @@
             <option value="{{ c['category'] }}" {% if cat == c['category'] %}selected{% endif %}>{{ c['category'] }}</option>
         {% endfor %}
     </select>
-    <button type="submit">🔍 Rechercher</button>
+    <button type="submit">Rechercher</button>
 </form>
 
 <section class="products">
@@ -25,23 +25,34 @@
             {% if p['image'] %}
                 <img src="{{ url_for('static', filename='images/products/' + p['image']) }}" alt="{{ p['name'] }}">
             {% else %}
-                <div class="no-img">📦</div>
+                <div class="no-img">Produit</div>
             {% endif %}
         </a>
         <h3>{{ p['name'] }}</h3>
         <p class="desc">{{ p['description'][:80] }}{% if p['description'] and p['description']|length > 80 %}...{% endif %}</p>
+
         <div class="price-block">
-            <div class="price-retail">Détail : <strong>{{ "%.2f"|format(p['price_retail']) }} $</strong></div>
-            <div class="price-wholesale">Gros (dès {{ p['min_wholesale_qty'] }}) : <strong>{{ "%.2f"|format(p['price_wholesale']) }} $</strong></div>
+            <div class="price-retail">
+                Détail : <strong>{{ "%.2f"|format(p['price_retail']) }} $</strong>
+                <span style="font-size:11px;color:#aaa;display:block;">
+                    ≈ {{ "{:,.0f}".format(p['price_retail'] * EXCHANGE_RATE).replace(',', ' ') }} FC
+                </span>
+            </div>
+            <div class="price-wholesale">
+                Gros (dès {{ p['min_wholesale_qty'] }}) : <strong>{{ "%.2f"|format(p['price_wholesale']) }} $</strong>
+                <span style="font-size:11px;color:#aaa;display:block;">
+                    ≈ {{ "{:,.0f}".format(p['price_wholesale'] * EXCHANGE_RATE).replace(',', ' ') }} FC
+                </span>
+            </div>
         </div>
+
         <form method="POST" action="{{ url_for('cart_add', pid=p['id']) }}" class="add-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="number" name="qty" value="1" min="1" max="{{ p['stock'] or 999 }}" class="qty-input">
-            <button type="submit" class="btn-add">Ajouter 🛒</button>
+            <button type="submit" class="btn-add">Ajouter au panier</button>
         </form>
     </div>
-    {% else %}
-    <p class="empty">Aucun produit. {% if is_admin %}<a href="{{ url_for('admin_products') }}">Ajoutez-en !</a>{% endif %}</p>
     {% endfor %}
 </section>
+
 {% endblock %}

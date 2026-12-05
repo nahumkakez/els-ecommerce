@@ -28,6 +28,9 @@
 
     <div class="cart-total">
         <p>Sous-total : {{ "%.2f"|format(o['subtotal']) }} $</p>
+        <span style="font-size:11px;color:#aaa;display:block;">
+    ≈ {{ "{:,.0f}".format(PRIX * EXCHANGE_RATE).replace(',', ' ') }} FC
+</span>
         {% if o['discount'] > 0 %}<p class="discount">Réduction : -{{ "%.2f"|format(o['discount']) }} $</p>{% endif %}
         <p>Livraison ({{ o['delivery_zone'] }}) : {{ "%.2f"|format(o['delivery_fee']) }} $</p>
         <h2>Total : <span>{{ "%.2f"|format(o['total']) }} $</span></h2>

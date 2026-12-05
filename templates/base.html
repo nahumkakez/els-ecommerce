@@ -24,6 +24,7 @@
             </a>
             {% if is_admin %}<a href="{{ url_for('admin_dashboard') }}" class="admin-link">⚙ Admin</a>{% endif %}
             <span class="user-tag">👤 {{ session.user_name }}</span>
+            <a href="{{ url_for('change_password') }}" class="user-tag">Mon mot de passe</a>
             <a href="{{ url_for('logout') }}" class="logout-btn">Déconnexion</a>
         {% endif %}
     </div>
