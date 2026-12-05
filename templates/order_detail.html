@@ -1,18 +1,21 @@
 {% extends "base.html" %}
+{% block title %}Commande #{{ o['id'] }} — ELS{% endblock %}
 {% block content %}
 <div class="cart-container">
     <h1>Commande #{{ o['id'] }}</h1>
+
     <p class="status-line">
-        Statut : <span class="status-pill {{ o['status'] }}">{{ o['status'] }}</span> 
+        Statut : <span class="status-pill {{ o['status'] }}">{{ o['status'] }}</span>
         · Paiement : <span class="status-pill {{ o['payment_status'] }}">{{ o['payment_status'] }}</span>
-        {% if o['transaction_code'] %}<br><small>Code transaction : <strong>{{ o['transaction_code'] }}</strong></small>{% endif %}
     </p>
 
     <div style="margin:20px 0;display:flex;gap:10px;flex-wrap:wrap;">
-        <a href="{{ url_for('invoice', oid=o['id']) }}" class="btn-checkout" target="_blank">📄 Télécharger la facture</a>
+        <a href="/order/{{ o['id'] }}/suivi" class="btn-checkout" style="background:linear-gradient(135deg,#9955ff,#6633cc);">Suivre la commande</a>
+        <a href="/invoice/{{ o['id'] }}/pdf" class="btn-checkout" style="background:linear-gradient(135deg,#00cc66,#008844);">Télécharger la facture</a>
         {% if o['payment_status'] == 'unpaid' and o['payment_method'] != 'cash' %}
-            <a href="{{ url_for('payment_instructions', oid=o['id']) }}" class="btn-checkout">💳 Payer maintenant</a>
+            <a href="/payment/{{ o['id'] }}" class="btn-checkout" style="background:linear-gradient(135deg,#ff9900,#cc7700);">Payer maintenant</a>
         {% endif %}
+        <a href="/my-orders" class="btn-geo" style="text-decoration:none;">Retour à mes commandes</a>
     </div>
 
     <h3>Articles</h3>
@@ -28,19 +31,17 @@
 
     <div class="cart-total">
         <p>Sous-total : {{ "%.2f"|format(o['subtotal']) }} $</p>
-        <span style="font-size:11px;color:#aaa;display:block;">
-    ≈ {{ "{:,.0f}".format(PRIX * EXCHANGE_RATE).replace(',', ' ') }} FC
-</span>
-        {% if o['discount'] > 0 %}<p class="discount">Réduction : -{{ "%.2f"|format(o['discount']) }} $</p>{% endif %}
+        {% if o['discount'] > 0 %}
+        <p class="discount">Réduction gros : -{{ "%.2f"|format(o['discount']) }} $</p>
+        {% endif %}
         <p>Livraison ({{ o['delivery_zone'] }}) : {{ "%.2f"|format(o['delivery_fee']) }} $</p>
         <h2>Total : <span>{{ "%.2f"|format(o['total']) }} $</span></h2>
     </div>
 
-    <h3>Livraison</h3>
-    <p>{{ o['delivery_address'] }}</p>
+    <h3 style="margin-top:30px;">Livraison</h3>
+    <p style="color:#ff9999;">{{ o['delivery_address'] }}</p>
     {% if o['latitude'] %}
-    <a href="https://www.google.com/maps?q={{ o['latitude'] }},{{ o['longitude'] }}" target="_blank" class="btn-geo">📍 Voir sur Google Maps</a>
-{% endif %}
+        <a href="https://www.google.com/maps?q={{ o['latitude'] }},{{ o['longitude'] }}" target="_blank" class="btn-geo">Voir sur Google Maps</a>
+    {% endif %}
 </div>
 {% endblock %}
-<a href="/order/{{ o['id'] }}/suivi" class="btn-checkout" style="background:linear-gradient(135deg,#9955ff,#6633cc);">Suivre la commande</a>
