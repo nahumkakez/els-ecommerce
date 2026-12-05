@@ -1004,9 +1004,15 @@ def reset_password(token):
     
     conn.close()
     return render_template("reset_password.html", token=token)
-if __name__ == "__main__":
+# ============================================================
+# INITIALISATION (fonctionne en local ET sur Render)
+# ============================================================
+with app.app_context():
     init_db()
     seed_products_if_empty()
     seed_admin_if_missing()
+
+
+if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5678))
     app.run(debug=False, host="0.0.0.0", port=port, use_reloader=False)
