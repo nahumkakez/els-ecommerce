@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Acces refuse — ELS Store{% endblock %}
+{% block content %}
+
+<section class="error-page">
+    <div class="error-logo">
+        <div class="letter">E</div>
+        <div class="letter">L</div>
+        <div class="letter">S</div>
+    </div>
+    <h1>403</h1>
+    <p>Acces refuse. Vous n'avez pas les droits necessaires pour acceder a cette page.</p>
+    <div class="error-actions">
+        <a href="{{ url_for('home') }}" class="btn-back">Retour a l'accueil</a>
+        <a href="{{ url_for('login') }}" class="btn-back btn-back-outline">Se connecter</a>
+    </div>
+</section>
+
+{% endblock %}

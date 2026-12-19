@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Admin — Produits du {{ shop.nom }}{% endblock %}
+{% block content %}
+
+<div class="admin-header">
+    <div>
+        <h1>{{ shop.nom }} — Produits</h1>
+        <p class="admin-subtitle">Affectez des produits a ce shop avec un stock dedie</p>
+    </div>
+    <a href="{{ url_for('admin_shops') }}" class="btn-back">Retour aux shops</a>
+</div>
+
+<section class="admin-section">
+    <h2>Ajouter ou mettre a jour un produit dans ce shop</h2>
+    <form method="POST" action="{{ url_for('admin_shop_add_product', sid=shop.id) }}" class="admin-form">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+        <select name="product_id" required>
+            <option value="">Choisir un produit</option>
+            {% for p in products %}
+            <option value="{{ p.id }}">{{ p.name }} — detail {{ "%.0f"|format(p.price_detail) }} CDF / gros {{ "%.0f"|format(p.price_gros) }} CDF</option>
+            {% endfor %}
+        </select>
+        <input type="number" name="stock" min="0" value="0" placeholder="Stock dans ce shop" required>
+        <button type="submit" class="btn-add">Affecter</button>
+    </form>
+</section>
+
+<section class="admin-section">
+    <h2>Produits affectes a ce shop</h2>
+    <table class="admin-table">
+        <thead>
+            <tr>
+                <th>Image</th>
+                <th>Produit</th>
+                <th>Prix detail (CDF)</th>
+                <th>Prix gros (CDF)</th>
+                <th>Stock dans ce shop</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for p in products if p.shop_stock is not none %}
+            <tr>
+                <td>
+                    {% if p.image %}
+                    <img src="{{ url_for('static', filename='images/products/' ~ p.image) }}" alt="{{ p.name }}" style="width:48px;height:48px;object-fit:cover;border-radius:6px;">
+                    {% else %}
+                    -
+                    {% endif %}
+                </td>
+                <td>{{ p.name }}</td>
+                <td>{{ "%.0f"|format(p.price_detail) }}</td>
+                <td>{{ "%.0f"|format(p.price_gros) }}</td>
+                <td>{{ p.shop_stock }}</td>
+                <td>
+                    <a href="{{ url_for('admin_shop_remove_product', sid=shop.id, pid=p.id) }}" class="btn-small btn-danger">Retirer</a>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6">Aucun produit affecte a ce shop.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</section>
+
+{% endblock %}

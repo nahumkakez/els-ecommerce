@@ -1,51 +1,55 @@
 {% extends "base.html" %}
-{% block title %}{{ p['name'] }} — ELS Store{% endblock %}
+{% block title %}{{ product.name }} — ELS Store{% endblock %}
 {% block content %}
-<div class="detail-container">
-    <div class="detail-img">
-        {% if p['image'] %}
-            <img src="{{ url_for('static', filename='images/products/' + p['image']) }}" alt="{{ p['name'] }}">
-        {% else %}
-            <div class="no-img big">Produit</div>
-        {% endif %}
-    </div>
 
-    <div class="detail-info">
-        <h1>{{ p['name'] }}</h1>
-        <span class="category-tag">{{ p['category'] }}</span>
-
-        <p class="detail-desc">{{ p['description'] }}</p>
-
-        <div class="price-block big">
-            <div class="price-retail">
-                Prix détail : <strong>{{ "%.2f"|format(p['price_retail']) }} $</strong>
-                <span style="font-size:13px;color:#aaa;display:block;margin-top:4px;">
-                    ≈ {{ "{:,.0f}".format(p['price_retail'] * EXCHANGE_RATE).replace(',', ' ') }} FC
-                </span>
-            </div>
-            <div class="price-wholesale" style="margin-top:15px;">
-                Prix gros (dès {{ p['min_wholesale_qty'] }} unités) : <strong>{{ "%.2f"|format(p['price_wholesale']) }} $</strong>
-                <span style="font-size:13px;color:#aaa;display:block;margin-top:4px;">
-                    ≈ {{ "{:,.0f}".format(p['price_wholesale'] * EXCHANGE_RATE).replace(',', ' ') }} FC
-                </span>
-            </div>
-        </div>
-
-        <p class="stock">
-            {% if p['stock'] > 0 %}
-                En stock : {{ p['stock'] }} disponible(s)
-            {% else %}
-                Rupture de stock
+<div class="product-detail-container">
+    <div class="product-detail-card">
+        <div class="product-detail-image">
+            {% if product.image %}
+            <img src="{{ url_for('static', filename='images/products/' ~ product.image) }}" alt="{{ product.name }}">
             {% endif %}
-        </p>
+        </div>
+        <div class="product-detail-info">
+            <h1>{{ product.name }}</h1>
+            <p class="detail-desc">{{ product.description }}</p>
 
-        <form method="POST" action="{{ url_for('cart_add', pid=p['id']) }}" class="add-form big">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="number" name="qty" value="1" min="1" max="{{ p['stock'] or 999 }}" class="qty-input">
-            <button type="submit" class="btn-add">Ajouter au panier</button>
-        </form>
+            <div class="detail-prices">
+                <div class="price-block">
+                    <span class="price-label">Prix detail</span>
+                    <span class="price-value">{{ "%.0f"|format(product.price_detail) }} CDF</span>
+                </div>
+                {% if product.price_gros and product.price_gros < product.price_detail %}
+                <div class="price-block price-block-gros">
+                    <span class="price-label">Prix gros</span>
+                    <span class="price-value">{{ "%.0f"|format(product.price_gros) }} CDF</span>
+                </div>
+                {% endif %}
+            </div>
 
-        <a href="{{ url_for('home') }}" class="btn-back">Retour à la boutique</a>
+            <p class="detail-stock">Stock global : {{ product.stock }} unite(s)</p>
+
+            <form method="POST" action="{{ url_for('add_to_cart', pid=product.id) }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="btn-add btn-add-large">Ajouter au panier</button>
+            </form>
+
+            {% if shops %}
+            <div class="detail-shops">
+                <h3>Disponible dans ces shops</h3>
+                <ul>
+                    {% for s in shops %}
+                    <li>
+                        <a href="{{ url_for('shop_detail', sid=s.id) }}">{{ s.nom }}</a>
+                        — stock : {{ s.stock }}
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+
+            <a href="{{ url_for('home') }}" class="btn-back">Retour a la boutique</a>
+        </div>
     </div>
 </div>
+
 {% endblock %}

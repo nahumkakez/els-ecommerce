@@ -1,54 +1,68 @@
 {% extends "base.html" %}
-{% block title %}Suivi — Commande #{{ o['id'] }}{% endblock %}
+{% block title %}Suivi — Commande #{{ order.id }}{% endblock %}
 {% block content %}
+
 <div class="tracking-container">
     <div class="tracking-header">
-        <h1>Suivi de commande</h1>
-        <p class="tracking-ref">Commande <strong>#{{ o['id'] }}</strong> · {{ o['created_at'][:16] }}</p>
+        <h1>Suivi de commande #{{ order.id }}</h1>
+        <p class="tracking-date">Passee le {{ order.created_at }}</p>
     </div>
 
-    {% set steps = ['pending', 'confirmed', 'paid', 'shipped', 'delivered'] %}
-    {% set current = steps.index(o['status']) if o['status'] in steps else -1 %}
+    {% set statuses = ['en_attente', 'confirmee', 'en_preparation', 'expediee', 'livree'] %}
+    {% set labels = {
+        'en_attente': 'En attente',
+        'confirmee': 'Confirmee',
+        'en_preparation': 'En preparation',
+        'expediee': 'Expediee',
+        'livree': 'Livree',
+        'annulee': 'Annulee'
+    } %}
+    {% set current_index = statuses.index(order.status) if order.status in statuses else -1 %}
 
-    {% if o['status'] == 'cancelled' %}
-        <div class="cancelled-banner">Cette commande a été annulée.</div>
+    {% if order.status == 'annulee' %}
+    <div class="tracking-cancelled">
+        <p>Cette commande a ete annulee.</p>
+    </div>
     {% else %}
-        <div class="timeline">
-            {% for step in steps %}
-                {% set idx = loop.index0 %}
-                {% set is_done = current >= idx %}
-                <div class="timeline-step {% if is_done %}done{% endif %}">
-                    <div class="timeline-dot"></div>
-                    <div class="timeline-content">
-                        <h3>{{ step|capitalize }}</h3>
-                        <p>
-                            {% if step == 'pending' %}Commande enregistrée
-                            {% elif step == 'confirmed' %}Validée par ELS
-                            {% elif step == 'paid' %}Paiement reçu
-                            {% elif step == 'shipped' %}En cours de livraison
-                            {% elif step == 'delivered' %}Livrée
-                            {% endif %}
-                        </p>
-                    </div>
-                </div>
-            {% endfor %}
+    <div class="timeline">
+        {% for s in statuses %}
+        {% set idx = loop.index0 %}
+        <div class="timeline-step {% if idx < current_index %}done{% elif idx == current_index %}current{% else %}pending{% endif %}">
+            <div class="timeline-dot"></div>
+            <div class="timeline-content">
+                <h3>{{ labels[s] }}</h3>
+                {% if idx < current_index %}
+                <p class="timeline-status">Termine</p>
+                {% elif idx == current_index %}
+                <p class="timeline-status">En cours</p>
+                {% else %}
+                <p class="timeline-status">A venir</p>
+                {% endif %}
+            </div>
         </div>
+        {% endfor %}
+    </div>
     {% endif %}
 
     <div class="tracking-summary">
-        <h3>Récapitulatif</h3>
-        {% for it in items %}
-        <div class="tracking-item">
-            <span>{{ it['product_name'] }} × {{ it['quantity'] }}</span>
-            <span>{{ "%.2f"|format(it['line_total']) }} $</span>
+        <div class="tracking-info">
+            <h3>Details</h3>
+            <p><strong>Total :</strong> {{ "%.0f"|format(order.total) }} CDF</p>
+            <p><strong>Paiement :</strong> {{ 'Paye' if order.payment_status == 'paye' else 'A encaisser a la livraison' }}</p>
+            <p><strong>Telephone :</strong> {{ order.phone or order.payment_phone or '-' }}</p>
+            <p><strong>Adresse :</strong> {{ order.address or order.delivery_address or '-' }}</p>
         </div>
-        {% endfor %}
-        <div class="tracking-total">Total : <strong>{{ "%.2f"|format(o['total']) }} $</strong></div>
+
+        <div class="tracking-actions">
+            <a href="{{ url_for('order_detail', oid=order.id) }}" class="btn-back">Voir la commande</a>
+            <a href="{{ url_for('invoice', oid=order.id) }}" class="btn-back">Facture</a>
+            {% if order.latitude and order.longitude %}
+            <a href="{{ url_for('admin_order_map', oid=order.id) }}" class="btn-back">Voir la carte</a>
+            {% endif %}
+        </div>
     </div>
 
-    <div class="tracking-actions">
-        <a href="/order/{{ o['id'] }}" class="btn-secondary">← Détails commande</a>
-        <a href="/invoice/{{ o['id'] }}/pdf" class="btn-primary">Télécharger la facture</a>
-    </div>
+    <a href="{{ url_for('my_orders') }}" class="btn-back">Retour a mes commandes</a>
 </div>
+
 {% endblock %}

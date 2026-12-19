@@ -2,57 +2,89 @@
 {% block title %}Boutique — ELS Store{% endblock %}
 {% block content %}
 
-<section class="hero">
-    <h1>Produits <span>ELS</span> — Lubumbashi</h1>
-    <p>Prix détail et gros · Livraison à domicile · Paiement Mobile Money</p>
+<section class="hero hero-large">
+    <div class="hero-content">
+        <h1>Produits <span>ELS</span> de qualite professionnelle</h1>
+        <p>Commandez en ligne, retirez dans l'un de nos 18 shops a Lubumbashi ou faites-vous livrer.</p>
+        <div class="hero-actions">
+            <a href="{{ url_for('shops') }}" class="btn-hero">Voir nos shops</a>
+            <a href="#produits" class="btn-hero btn-hero-outline">Decouvrir les produits</a>
+        </div>
+    </div>
 </section>
 
-<form class="search-bar" method="GET">
-    <input type="text" name="q" value="{{ q }}" placeholder="Rechercher un produit...">
-    <select name="cat">
-        <option value="">Toutes catégories</option>
-        {% for c in categories %}
-            <option value="{{ c['category'] }}" {% if cat == c['category'] %}selected{% endif %}>{{ c['category'] }}</option>
-        {% endfor %}
-    </select>
-    <button type="submit">Rechercher</button>
-</form>
+<section class="home-stats">
+    <div class="home-stat">
+        <h3>{{ shops|length }}</h3>
+        <p>Shops a Lubumbashi</p>
+    </div>
+    <div class="home-stat">
+        <h3>{{ products|length }}</h3>
+        <p>Produits disponibles</p>
+    </div>
+    <div class="home-stat">
+        <h3>100%</h3>
+        <p>Paiement a la livraison</p>
+    </div>
+</section>
 
-<section class="products">
-    {% for p in products %}
-    <div class="product-card">
-        <a href="{{ url_for('product_detail', pid=p['id']) }}" class="product-img-wrap">
-            {% if p['image'] %}
-                <img src="{{ url_for('static', filename='images/products/' + p['image']) }}" alt="{{ p['name'] }}">
-            {% else %}
-                <div class="no-img">Produit</div>
-            {% endif %}
-        </a>
-        <h3>{{ p['name'] }}</h3>
-        <p class="desc">{{ p['description'][:80] }}{% if p['description'] and p['description']|length > 80 %}...{% endif %}</p>
+<section class="home-section" id="produits">
+    <div class="section-header">
+        <h2>Nos produits</h2>
+        <input type="text" id="searchInput" class="search-input" placeholder="Rechercher un produit...">
+    </div>
 
-        <div class="price-block">
-            <div class="price-retail">
-                Détail : <strong>{{ "%.2f"|format(p['price_retail']) }} $</strong>
-                <span style="font-size:11px;color:#aaa;display:block;">
-                    ≈ {{ "{:,.0f}".format(p['price_retail'] * EXCHANGE_RATE).replace(',', ' ') }} FC
-                </span>
+    <div class="products" id="productsGrid">
+        {% for p in products %}
+        <div class="product-card" data-name="{{ p.name|lower }}">
+            <div class="product-image">
+                {% if p.image %}
+                <img src="{{ url_for('static', filename='images/products/' ~ p.image) }}" alt="{{ p.name }}">
+                {% endif %}
             </div>
-            <div class="price-wholesale">
-                Gros (dès {{ p['min_wholesale_qty'] }}) : <strong>{{ "%.2f"|format(p['price_wholesale']) }} $</strong>
-                <span style="font-size:11px;color:#aaa;display:block;">
-                    ≈ {{ "{:,.0f}".format(p['price_wholesale'] * EXCHANGE_RATE).replace(',', ' ') }} FC
-                </span>
+            <h3>{{ p.name }}</h3>
+            <p class="desc">{{ p.description }}</p>
+            <div class="product-footer">
+                <div>
+                    <span class="price">{{ "%.0f"|format(p.price_detail) }} CDF</span>
+                    {% if p.price_gros and p.price_gros < p.price_detail %}
+                    <span class="price-gros">Gros : {{ "%.0f"|format(p.price_gros) }} CDF</span>
+                    {% endif %}
+                </div>
+                <a href="{{ url_for('product_detail', pid=p.id) }}" class="btn-add">Voir</a>
             </div>
         </div>
-
-        <form method="POST" action="{{ url_for('cart_add', pid=p['id']) }}" class="add-form">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="number" name="qty" value="1" min="1" max="{{ p['stock'] or 999 }}" class="qty-input">
-            <button type="submit" class="btn-add">Ajouter au panier</button>
-        </form>
+        {% else %}
+        <p class="empty">Aucun produit disponible pour le moment.</p>
+        {% endfor %}
     </div>
-    {% endfor %}
 </section>
+
+<section class="home-section">
+    <div class="section-header">
+        <h2>Nos shops</h2>
+        <a href="{{ url_for('shops') }}" class="section-link">Voir tous les shops</a>
+    </div>
+    <div class="shops-grid shops-grid-preview">
+        {% for s in shops[:4] %}
+        <a href="{{ url_for('shop_detail', sid=s.id) }}" class="shop-card">
+            <div class="shop-number">{{ s.numero }}</div>
+            <h3>{{ s.nom }}</h3>
+            <p class="shop-location">{{ s.quartier }}</p>
+            <span class="shop-link">Voir les produits</span>
+        </a>
+        {% endfor %}
+    </div>
+</section>
+
+<script>
+document.getElementById('searchInput').addEventListener('input', function() {
+    const query = this.value.toLowerCase();
+    document.querySelectorAll('#productsGrid .product-card').forEach(function(card) {
+        const name = card.getAttribute('data-name');
+        card.style.display = name.includes(query) ? '' : 'none';
+    });
+});
+</script>
 
 {% endblock %}

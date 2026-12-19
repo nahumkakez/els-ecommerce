@@ -7,8 +7,6 @@
 </head>
 <body>
 <div class="auth-wrapper">
-
-    <!-- Animation de fond (bulles rouges) -->
     <div class="bg-animation">
         <div class="bubble b1"></div>
         <div class="bubble b2"></div>
@@ -18,14 +16,13 @@
     </div>
 
     <div class="auth-card">
-        <!-- LOGO ANIMÉ -->
         <div class="logo-anim">
             <div class="letter">E</div>
             <div class="letter">L</div>
             <div class="letter">S</div>
         </div>
         <h2>Bienvenue sur ELS Store</h2>
-        <p class="subtitle">Connectez-vous à votre compte</p>
+        <p class="subtitle">Connectez-vous a votre compte</p>
 
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% for cat, msg in messages %}
@@ -34,6 +31,7 @@
         {% endwith %}
 
         <form method="POST">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
             <div class="input-group">
                 <input type="email" name="email" placeholder="Adresse email" required>
             </div>
@@ -42,11 +40,8 @@
             </div>
             <button type="submit" class="btn-auth">Se connecter</button>
         </form>
-        <p class="switch" style="margin-top:10px;font-size:13px;">
-    <a href="{{ url_for('forgot_password') }}">Mot de passe oublié ?</a>
-</p>
 
-        <p class="switch">Pas de compte ? <a href="{{ url_for('register') }}">Créer un compte</a></p>
+        <p class="switch">Pas de compte ? <a href="{{ url_for('register') }}">Creer un compte</a></p>
     </div>
 </div>
 </body>

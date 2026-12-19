@@ -1,64 +1,52 @@
 {% extends "base.html" %}
 {% block title %}Panier — ELS Store{% endblock %}
 {% block content %}
+
 <div class="cart-container">
     <h1>Votre panier</h1>
 
     {% if items %}
-        {% for it in items %}
-        <div class="cart-item">
-            <div class="cart-info">
-                <h3>{{ it.name }}</h3>
-                <p class="ptype {{ it.price_type }}">
-                    {{ it.price_type|upper }} — {{ "%.2f"|format(it.unit_price) }} $ / unité
-                    <span style="font-size:11px;color:#aaa;display:block;">
-                        ≈ {{ "{:,.0f}".format(it.unit_price * EXCHANGE_RATE).replace(',', ' ') }} FC
-                    </span>
-                </p>
+        <div class="cart-list">
+        {% for item in items %}
+            <div class="cart-item">
+                <div class="cart-image">
+                    {% if item.image %}
+                    <img src="{{ url_for('static', filename='images/products/' ~ item.image) }}" alt="{{ item.name }}">
+                    {% endif %}
+                </div>
+                <div class="cart-info">
+                    <h3>{{ item.name }}</h3>
+                    <p>{{ item.description }}</p>
+                </div>
+                <div class="cart-qty">
+                    <form method="POST" action="{{ url_for('update_cart', pid=item.id) }}" class="qty-form">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                        <input type="hidden" name="action" value="decrement">
+                        <button type="submit" class="qty-btn">-</button>
+                    </form>
+                    <span class="qty-value">{{ item.quantity }}</span>
+                    <form method="POST" action="{{ url_for('update_cart', pid=item.id) }}" class="qty-form">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                        <input type="hidden" name="action" value="increment">
+                        <button type="submit" class="qty-btn">+</button>
+                    </form>
+                </div>
+                <span class="cart-price">{{ "%.0f"|format(item.subtotal) }} CDF</span>
+                <a href="{{ url_for('remove_from_cart', pid=item.id) }}" class="btn-remove">Retirer</a>
             </div>
-
-            <form method="POST" action="{{ url_for('cart_update', pid=it.id) }}" class="qty-form">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <input type="number" name="qty" value="{{ it.qty }}" min="1" class="qty-input" onchange="this.form.submit()">
-            </form>
-
-            <span class="cart-line">
-                {{ "%.2f"|format(it.line_total) }} $
-                <span style="display:block;font-size:11px;color:#aaa;font-weight:400;">
-                    ≈ {{ "{:,.0f}".format(it.line_total * EXCHANGE_RATE).replace(',', ' ') }} FC
-                </span>
-            </span>
-
-            <a href="{{ url_for('cart_remove', pid=it.id) }}" class="btn-remove">Retirer</a>
-        </div>
         {% endfor %}
+        </div>
 
         <div class="cart-total">
-            <p>Sous-total : {{ "%.2f"|format(subtotal) }} $
-                <span style="display:block;font-size:12px;color:#aaa;font-weight:400;">
-                    ≈ {{ "{:,.0f}".format(subtotal * EXCHANGE_RATE).replace(',', ' ') }} FC
-                </span>
-            </p>
-            {% if discount > 0 %}
-            <p class="discount">
-                Réduction gros : -{{ "%.2f"|format(discount) }} $
-                <span style="display:block;font-size:12px;font-weight:400;">
-                    ≈ -{{ "{:,.0f}".format(discount * EXCHANGE_RATE).replace(',', ' ') }} FC
-                </span>
-            </p>
-            {% endif %}
-            <h2>Total : <span>{{ "%.2f"|format(total) }} $</span>
-                <span style="display:block;font-size:14px;color:#aaa;font-weight:400;margin-top:5px;">
-                    ≈ {{ "{:,.0f}".format(total * EXCHANGE_RATE).replace(',', ' ') }} FC
-                </span>
-            </h2>
-            <a href="{{ url_for('checkout') }}" class="btn-checkout">Commander</a>
+            <h2>Total : <span>{{ "%.0f"|format(total) }} CDF</span></h2>
+            <a href="{{ url_for('checkout') }}" class="btn-checkout">Passer commande</a>
         </div>
     {% else %}
-        <div class="empty">
-            <p>Votre panier est vide.</p>
-            <a href="{{ url_for('home') }}" class="btn-back">Retour à la boutique</a>
+        <div class="empty-cart">
+            <p class="empty">Votre panier est vide.</p>
+            <a href="{{ url_for('home') }}" class="btn-back">Decouvrir la boutique</a>
         </div>
     {% endif %}
 </div>
+
 {% endblock %}

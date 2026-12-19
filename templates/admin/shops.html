@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Admin — Shops{% endblock %}
+{% block content %}
+
+<div class="admin-header">
+    <h1>Gestion des shops</h1>
+    <a href="{{ url_for('admin_dashboard') }}" class="btn-back">Retour au tableau de bord</a>
+</div>
+
+<table class="admin-table">
+    <thead>
+        <tr>
+            <th>Numero</th>
+            <th>Nom</th>
+            <th>Quartier</th>
+            <th>Telephone</th>
+            <th>Actif</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for s in shops %}
+        <tr>
+            <td>{{ s.numero }}</td>
+            <td>{{ s.nom }}</td>
+            <td>{{ s.quartier }}</td>
+            <td>{{ s.telephone or '-' }}</td>
+            <td>{{ 'Oui' if s.actif else 'Non' }}</td>
+            <td>
+                <a href="{{ url_for('admin_shop_products', sid=s.id) }}" class="btn-small">Produits</a>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+{% endblock %}

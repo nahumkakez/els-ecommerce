@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Page introuvable — ELS Store{% endblock %}
+{% block content %}
+
+<section class="error-page">
+    <div class="error-logo">
+        <div class="letter">E</div>
+        <div class="letter">L</div>
+        <div class="letter">S</div>
+    </div>
+    <h1>404</h1>
+    <p>La page que vous recherchez est introuvable. Elle a peut-etre ete deplacee ou supprimee.</p>
+    <div class="error-actions">
+        <a href="{{ url_for('home') }}" class="btn-back">Retour a l'accueil</a>
+        <a href="{{ url_for('shops') }}" class="btn-back btn-back-outline">Voir nos shops</a>
+    </div>
+</section>
+
+{% endblock %}

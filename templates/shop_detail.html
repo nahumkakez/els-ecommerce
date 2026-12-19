@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{{ shop.nom }} — ELS Store{% endblock %}
+{% block content %}
+
+<div class="shop-detail-header">
+    <div class="shop-badge">{{ shop.numero }}</div>
+    <h1>{{ shop.nom }}</h1>
+    <p class="shop-location">{{ shop.quartier }}</p>
+    {% if shop.telephone %}
+    <p class="shop-phone">Tel : {{ shop.telephone }}</p>
+    {% endif %}
+    <a href="{{ url_for('shops') }}" class="btn-back">Retour aux shops</a>
+    {% if session.is_admin %}
+    <a href="{{ url_for('admin_shop_products', sid=shop.id) }}" class="btn-back">Gerer les produits</a>
+    {% endif %}
+</div>
+
+{% if products %}
+<section class="products">
+    {% for p in products %}
+    <div class="product-card">
+        <div class="product-image">
+            {% if p.image %}
+            <img src="{{ url_for('static', filename='images/products/' ~ p.image) }}" alt="{{ p.name }}">
+            {% endif %}
+        </div>
+        <h3>{{ p.name }}</h3>
+        <p class="desc">{{ p.description }}</p>
+        <p class="stock">Stock : {{ p.stock }} unite(s)</p>
+        <div class="product-footer">
+            <div>
+                <span class="price">{{ "%.0f"|format(p.price_detail) }} CDF</span>
+                {% if p.price_gros and p.price_gros < p.price_detail %}
+                <span class="price-gros">Gros : {{ "%.0f"|format(p.price_gros) }} CDF</span>
+                {% endif %}
+            </div>
+            <a href="{{ url_for('product_detail', pid=p.id) }}" class="btn-add">Voir</a>
+        </div>
+    </div>
+    {% endfor %}
+</section>
+{% else %}
+<p class="empty">Aucun produit disponible dans ce shop pour le moment.</p>
+{% endif %}
+
+{% endblock %}

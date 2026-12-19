@@ -1,42 +1,64 @@
 {% extends "base.html" %}
 {% block title %}Admin — Produits{% endblock %}
 {% block content %}
-<div class="admin-container">
-    <h1>📦 Gestion des produits</h1>
 
-    <details class="add-product-box" open>
-        <summary><strong>➕ Ajouter un produit</strong></summary>
-        <form method="POST" action="{{ url_for('admin_product_add') }}" enctype="multipart/form-data" class="admin-form">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="text" name="name" placeholder="Nom du produit" required>
-            <input type="text" name="category" placeholder="Catégorie" value="Général">
-            <textarea name="description" placeholder="Description" rows="2"></textarea>
-            <input type="number" name="price_retail" placeholder="Prix détail ($)" step="0.01" required>
-            <input type="number" name="price_wholesale" placeholder="Prix gros ($)" step="0.01" required>
-            <input type="number" name="min_wholesale_qty" placeholder="Qté min gros" value="10">
-            <input type="number" name="stock" placeholder="Stock" value="0">
-            <input type="file" name="image" accept="image/*">
-            <button type="submit" class="btn-add">Créer le produit</button>
-        </form>
-    </details>
-
-    <h2>Produits existants ({{ products|length }})</h2>
-    <table class="admin-table">
-        <tr><th>Image</th><th>Nom</th><th>Catégorie</th><th>Détail</th><th>Gros</th><th>Stock</th><th>Action</th></tr>
-        {% for p in products %}
-        <tr>
-            <td>{% if p['image'] %}<img src="{{ url_for('static', filename='images/products/' + p['image']) }}" class="thumb">{% else %}—{% endif %}</td>
-            <td>{{ p['name'] }}</td>
-            <td>{{ p['category'] }}</td>
-            <td>{{ "%.2f"|format(p['price_retail']) }} $</td>
-            <td>{{ "%.2f"|format(p['price_wholesale']) }} $ ({{ p['min_wholesale_qty'] }}+)</td>
-            <td>{{ p['stock'] }}</td>
-            <td>
-                {% if p['active'] %}<a href="{{ url_for('admin_product_delete', pid=p['id']) }}" class="btn-remove" onclick="return confirm('Désactiver ?')">Suppr.</a>
-                {% else %}<span class="muted">inactif</span>{% endif %}
-            </td>
-        </tr>
-        {% endfor %}
-    </table>
+<div class="admin-header">
+    <h1>Gestion des produits</h1>
+    <a href="{{ url_for('admin_dashboard') }}" class="btn-back">Retour au tableau de bord</a>
 </div>
+
+<section class="admin-section">
+    <h2>Ajouter un produit</h2>
+    <form method="POST" action="{{ url_for('admin_add_product') }}" class="admin-form" enctype="multipart/form-data">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+        <input type="text" name="name" placeholder="Nom du produit" required>
+        <input type="text" name="description" placeholder="Description">
+        <input type="number" name="price_detail" step="0.01" min="0" placeholder="Prix detail (CDF)" required>
+        <input type="number" name="price_gros" step="0.01" min="0" placeholder="Prix gros (CDF)">
+        <input type="file" name="image" accept="image/png,image/jpeg,image/gif,image/webp">
+        <input type="number" name="stock" min="0" value="0" placeholder="Stock global">
+        <button type="submit" class="btn-add">Ajouter</button>
+    </form>
+</section>
+
+<section class="admin-section">
+    <h2>Produits existants</h2>
+    <table class="admin-table">
+        <thead>
+            <tr>
+                <th>Image</th>
+                <th>Nom</th>
+                <th>Description</th>
+                <th>Prix detail (CDF)</th>
+                <th>Prix gros (CDF)</th>
+                <th>Stock</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for p in products %}
+            <tr>
+                <td>
+                    {% if p.image %}
+                    <img src="{{ url_for('static', filename='images/products/' ~ p.image) }}" alt="{{ p.name }}" style="width:48px;height:48px;object-fit:cover;border-radius:6px;">
+                    {% else %}
+                    -
+                    {% endif %}
+                </td>
+                <td>{{ p.name }}</td>
+                <td>{{ p.description }}</td>
+                <td>{{ "%.0f"|format(p.price_detail) }}</td>
+                <td>{{ "%.0f"|format(p.price_gros) }}</td>
+                <td>{{ p.stock }}</td>
+                <td>
+                    <a href="{{ url_for('admin_delete_product', pid=p.id) }}" class="btn-small btn-danger">Supprimer</a>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7">Aucun produit.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</section>
+
 {% endblock %}

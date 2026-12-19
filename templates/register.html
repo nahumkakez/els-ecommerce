@@ -21,7 +21,7 @@
             <div class="letter">L</div>
             <div class="letter">S</div>
         </div>
-        <h2>Créer un compte</h2>
+        <h2>Creer un compte</h2>
         <p class="subtitle">Rejoignez ELS Store</p>
 
         {% with messages = get_flashed_messages(with_categories=true) %}
@@ -31,19 +31,23 @@
         {% endwith %}
 
         <form method="POST">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
             <div class="input-group">
-                <input type="text" name="name" placeholder="Nom complet" required>
+                <input type="text" name="name" placeholder="Nom complet" minlength="2" required>
             </div>
             <div class="input-group">
                 <input type="email" name="email" placeholder="Adresse email" required>
             </div>
             <div class="input-group">
-                <input type="password" name="password" placeholder="Mot de passe" minlength="4" required>
+                <input type="password" name="password" placeholder="Mot de passe (min 8 caracteres)" minlength="8" required>
+            </div>
+            <div class="input-group">
+                <input type="password" name="confirm" placeholder="Confirmer le mot de passe" minlength="8" required>
             </div>
             <button type="submit" class="btn-auth">S'inscrire</button>
         </form>
 
-        <p class="switch">Déjà inscrit ? <a href="{{ url_for('login') }}">Se connecter</a></p>
+        <p class="switch">Deja inscrit ? <a href="{{ url_for('login') }}">Se connecter</a></p>
     </div>
 </div>
 </body>

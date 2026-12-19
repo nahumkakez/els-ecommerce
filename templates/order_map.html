@@ -1,49 +1,49 @@
 {% extends "base.html" %}
-{% block title %}Carte — Commande #{{ o['id'] }}{% endblock %}
-{% block head %}
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-{% endblock %}
+{% block title %}Carte de livraison — Commande #{{ order.id }}{% endblock %}
 {% block content %}
-<div class="map-page">
-    <div class="map-header">
-        <h1>Carte de livraison</h1>
-        <a href="/admin/orders" class="btn-back">← Retour aux commandes</a>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+<div class="admin-header">
+    <div>
+        <h1>Livraison — Commande #{{ order.id }}</h1>
+        <p class="admin-subtitle">Client : {{ order.user_name }} | Telephone : {{ order.phone or order.payment_phone or '-' }}</p>
     </div>
-    <div class="map-layout">
-        <div class="map-info">
-            <div class="info-card">
-                <h3>Commande #{{ o['id'] }}</h3>
-                <p>Client : <strong>{{ o['client'] or '—' }}</strong></p>
-                <p>Email : {{ o['email'] or '—' }}</p>
-                <p>Tél : {{ o['payment_phone'] or '—' }}</p>
-            </div>
-            <div class="info-card">
-                <h3>Livraison</h3>
-                <p>Zone : <strong>{{ o['delivery_zone'] }}</strong></p>
-                <p>Adresse : {{ o['delivery_address'] }}</p>
-            </div>
-            {% if o['latitude'] and o['longitude'] %}
-                <a href="https://www.google.com/maps/dir/?api=1&destination={{ o['latitude'] }},{{ o['longitude'] }}" target="_blank" class="btn-nav">Ouvrir navigation Google Maps</a>
-            {% else %}
-                <p style="color:#ff9999;padding:15px;background:rgba(255,0,0,0.1);border-radius:10px;text-align:center;">Pas de position GPS</p>
-            {% endif %}
-        </div>
-        <div id="map"></div>
-    </div>
+    <a href="{{ url_for('admin_orders') }}" class="btn-back">Retour aux commandes</a>
 </div>
+
+<section class="admin-section">
+    <div class="order-map-info">
+        <p><strong>Adresse :</strong> {{ order.address or order.delivery_address or 'Non renseignee' }}</p>
+        <p><strong>Shop de retrait :</strong> {{ order.shop_numero or '-' }}</p>
+        <p><strong>Total a encaisser :</strong> {{ "%.0f"|format(order.total) }} CDF</p>
+        <p><strong>Paiement :</strong> {{ 'Paye' if order.payment_status == 'paye' else 'A encaisser a la livraison' }}</p>
+    </div>
+
+    {% if order.latitude and order.longitude %}
+    <div id="map" class="delivery-map"></div>
+    <p class="coords-display">Position client : {{ order.latitude }}, {{ order.longitude }}</p>
+    {% else %}
+    <p class="empty">Aucune position GPS renseignee pour cette commande.</p>
+    {% endif %}
+</section>
+
+{% if order.latitude and order.longitude %}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-(function () {
-    {% if o['latitude'] and o['longitude'] %}
-        const lat = {{ o['latitude'] }};
-        const lng = {{ o['longitude'] }};
-        const map = L.map('map').setView([lat, lng], 16);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(map);
-        L.marker([lat, lng]).addTo(map).bindPopup('<strong>Commande #{{ o["id"] }}</strong><br>{{ o["delivery_address"] }}').openPopup();
-    {% else %}
-        const map = L.map('map').setView([-11.6609, 27.4794], 12);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(map);
-    {% endif %}
-})();
+const lat = {{ order.latitude }};
+const lng = {{ order.longitude }};
+
+const map = L.map('map').setView([lat, lng], 15);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap'
+}).addTo(map);
+
+L.marker([lat, lng]).addTo(map)
+    .bindPopup('Position du client<br>Commande #{{ order.id }}')
+    .openPopup();
 </script>
+{% endif %}
+
 {% endblock %}

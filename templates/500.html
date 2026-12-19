@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Erreur serveur — ELS Store{% endblock %}
+{% block content %}
+
+<section class="error-page">
+    <div class="error-logo">
+        <div class="letter">E</div>
+        <div class="letter">L</div>
+        <div class="letter">S</div>
+    </div>
+    <h1>500</h1>
+    <p>Une erreur interne est survenue. Nos equipes ont ete notifiees. Reessayez dans quelques instants.</p>
+    <div class="error-actions">
+        <a href="{{ url_for('home') }}" class="btn-back">Retour a l'accueil</a>
+    </div>
+</section>
+
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Nos Shops — ELS Store{% endblock %}
+{% block content %}
+
+<section class="hero">
+    <h1>Nos <span>Shops</span> a Lubumbashi</h1>
+    <p>Retrouvez nos points de vente ELS</p>
+</section>
+
+<section class="shops-grid">
+    {% for s in shops %}
+    <a href="{{ url_for('shop_detail', sid=s.id) }}" class="shop-card">
+        <div class="shop-number">{{ s.numero }}</div>
+        <h3>{{ s.nom }}</h3>
+        <p class="shop-location">{{ s.quartier }}</p>
+        {% if s.telephone %}
+        <p class="shop-phone">{{ s.telephone }}</p>
+        {% endif %}
+        <span class="shop-link">Voir les produits</span>
+    </a>
+    {% else %}
+    <p class="empty">Aucun shop disponible.</p>
+    {% endfor %}
+</section>
+
+{% endblock %}

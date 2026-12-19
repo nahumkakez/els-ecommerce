@@ -9,3 +9,14 @@ els.db
 .vscode/
 .idea/
 *.log
+# Backups
+app_backup_*.py
+els_backup_*.db
+
+# Scripts temporaires
+check_db.py
+migrate_orders.py
+add_indexes.py
+
+# Images uploadees par les admins
+static/images/products/1[6-9]*

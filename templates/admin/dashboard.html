@@ -1,349 +1,250 @@
 {% extends "base.html" %}
 {% block title %}Admin — Tableau de bord{% endblock %}
-{% block head %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-{% endblock %}
 {% block content %}
-<div class="admin-container">
 
-    <!-- En-tête -->
-    <div class="admin-header">
-        <div>
-            <h1>Tableau de bord</h1>
-            <p class="admin-subtitle">Vue d'ensemble de votre activité ELS Store</p>
-        </div>
-        <div class="admin-actions">
-            <a href="{{ url_for('admin_products') }}" class="btn-secondary">Gérer les produits</a>
-            <a href="{{ url_for('admin_orders') }}" class="btn-primary">Gérer les commandes</a>
-        </div>
+<div class="admin-header">
+    <div>
+        <h1>Tableau de bord</h1>
+        <p class="admin-subtitle">Vue d'ensemble de la plateforme ELS</p>
     </div>
-
-    <!-- Bandeau alertes -->
-    {% if stats.pending_orders > 0 %}
-    <div class="alert-banner">
-        <div class="alert-content">
-            <span class="alert-dot"></span>
-            <p><strong>{{ stats.pending_orders }}</strong> commande{% if stats.pending_orders > 1 %}s{% endif %} en attente de validation</p>
-        </div>
-        <a href="{{ url_for('admin_orders', status='pending') }}" class="alert-link">
-            Traiter maintenant <span>→</span>
-        </a>
-    </div>
-    {% endif %}
-
-    <!-- Cartes stats -->
-    <div class="stats-grid">
-        <div class="stat-card">
-            <div class="stat-label">Commandes totales</div>
-            <div class="stat-num">{{ stats.total_orders }}</div>
-            <div class="stat-trend">Depuis le début</div>
-        </div>
-        <div class="stat-card warn">
-            <div class="stat-label">En attente</div>
-            <div class="stat-num">{{ stats.pending_orders }}</div>
-            <div class="stat-trend">À traiter</div>
-        </div>
-        <div class="stat-card green">
-            <div class="stat-label">Revenus</div>
-            <div class="stat-num">{{ "%.2f"|format(stats.revenue) }} $</div>
-            <div class="stat-trend">Commandes payées</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-label">Produits actifs</div>
-            <div class="stat-num">{{ stats.products }}</div>
-            <div class="stat-trend">En catalogue</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-label">Clients</div>
-            <div class="stat-num">{{ stats.clients }}</div>
-            <div class="stat-trend">Comptes créés</div>
-        </div>
-    </div>
-
-    <!-- Graphiques -->
-    <div class="charts-grid">
-        <div class="chart-card wide">
-            <div class="chart-header">
-                <h3>Ventes des 7 derniers jours</h3>
-                <span class="chart-subtitle">Chiffre d'affaires quotidien</span>
-            </div>
-            <div class="chart-wrapper">
-                <canvas id="salesChart"></canvas>
-            </div>
-        </div>
-
-        <div class="chart-card">
-            <div class="chart-header">
-                <h3>Top 5 produits</h3>
-                <span class="chart-subtitle">Les plus vendus</span>
-            </div>
-            <div class="chart-wrapper">
-                <canvas id="topChart"></canvas>
-            </div>
-        </div>
-
-        <div class="chart-card">
-            <div class="chart-header">
-                <h3>Répartition des commandes</h3>
-                <span class="chart-subtitle">Par statut</span>
-            </div>
-            <div class="chart-wrapper">
-                <canvas id="statusChart"></canvas>
-            </div>
-        </div>
-
-        <div class="chart-card wide">
-            <div class="chart-header">
-                <h3>Volume de commandes</h3>
-                <span class="chart-subtitle">Nombre de commandes par jour</span>
-            </div>
-            <div class="chart-wrapper">
-                <canvas id="orderChart"></canvas>
-            </div>
-        </div>
-    </div>
-
-    <!-- Commandes récentes -->
-    <div class="section-header">
-        <h2>Commandes récentes</h2>
-        <a href="{{ url_for('admin_orders') }}" class="link-view-all">Voir toutes →</a>
-    </div>
-
-    {% if recent %}
-    <div class="table-container">
-        <table class="admin-table">
-            <thead>
-                <tr>
-                    <th>Réf.</th>
-                    <th>Client</th>
-                    <th>Montant</th>
-                    <th>Statut</th>
-                    <th>Date</th>
-                    <th style="text-align:right;">Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-            {% for o in recent %}
-                <tr>
-                    <td><strong>#{{ o['id'] }}</strong></td>
-                    <td>{{ o['client'] }}</td>
-                    <td><strong>{{ "%.2f"|format(o['total']) }} $</strong></td>
-                    <td><span class="status-pill {{ o['status'] }}">{{ o['status'] }}</span></td>
-                    <td class="td-muted">{{ o['created_at'][:16] }}</td>
-                    <td style="text-align:right;white-space:nowrap;">
-    <a href="/order/{{ o['id'] }}" class="icon-btn">Détails</a>
-    <a href="/order/{{ o['id'] }}/suivi" class="icon-btn" style="background:rgba(153,85,255,0.2);color:#9955ff;">Suivi</a>
-    {% if o['latitude'] %}<a href="/admin/orders/{{ o['id'] }}/map" class="icon-btn">Carte</a>{% endif %}
-</td>
-                </tr>
-            {% endfor %}
-            </tbody>
-        </table>
-    </div>
-    {% else %}
-    <div class="empty-state">
-        <p>Aucune commande pour le moment.</p>
-        <p class="empty-hint">Les nouvelles commandes apparaîtront ici.</p>
-    </div>
-    {% endif %}
+    <a href="{{ url_for('admin_products') }}" class="btn-back">Gerer les produits</a>
 </div>
 
-<!-- Données injectées proprement via data-attributes (évite les erreurs Jinja) -->
-<div id="chart-data"
-     data-labels='{{ labels|tojson }}'
-     data-sales='{{ sales_data|tojson }}'
-     data-orders='{{ order_counts|tojson }}'
-     data-top-labels='{{ top_labels|tojson }}'
-     data-top-qty='{{ top_qty|tojson }}'
-     data-status-labels='{{ status_labels|tojson }}'
-     data-status-data='{{ status_data|tojson }}'
-     style="display:none;"></div>
+<section class="admin-section">
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-icon icon-products"></div>
+            <h3>{{ stats.products }}</h3>
+            <p>Produits</p>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon icon-shops"></div>
+            <h3>{{ stats.shops }}</h3>
+            <p>Shops actifs</p>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon icon-orders"></div>
+            <h3>{{ stats.orders }}</h3>
+            <p>Commandes</p>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon icon-users"></div>
+            <h3>{{ stats.users }}</h3>
+            <p>Utilisateurs</p>
+        </div>
+        <div class="stat-card stat-revenue">
+            <div class="stat-icon icon-revenue"></div>
+            <h3>{{ "%.0f"|format(revenue) }}</h3>
+            <p>Chiffre d'affaires (CDF)</p>
+        </div>
+    </div>
+</section>
 
+<section class="admin-section">
+    <div class="charts-grid">
+        <div class="chart-card">
+            <h2>Commandes par statut</h2>
+            <div class="chart-box">
+                <canvas id="chartStatus"></canvas>
+            </div>
+        </div>
+        <div class="chart-card">
+            <h2>Commandes des 7 derniers jours</h2>
+            <div class="chart-box">
+                <canvas id="chartDays"></canvas>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="admin-section">
+    <h2>Produits par shop (top 8)</h2>
+    <div class="chart-card chart-wide">
+        <div class="chart-box">
+            <canvas id="chartShops"></canvas>
+        </div>
+    </div>
+</section>
+
+<section class="admin-section">
+    <h2>Dernieres commandes</h2>
+    <table class="admin-table">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Client</th>
+                <th>Shop</th>
+                <th>Total (CDF)</th>
+                <th>Statut</th>
+                <th>Date</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for o in last_orders %}
+            <tr>
+                <td>#{{ o.id }}</td>
+                <td>{{ o.user_name }}</td>
+                <td>{{ o.shop_numero or '-' }}</td>
+                <td>{{ "%.0f"|format(o.total) }}</td>
+                <td>{{ o.status }}</td>
+                <td>{{ o.created_at }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6">Aucune commande.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</section>
+
+<section class="admin-section">
+    <div class="dashboard-two-cols">
+        <div>
+            <h2>Alertes stock faible</h2>
+            <table class="admin-table">
+                <thead>
+                    <tr>
+                        <th>Produit</th>
+                        <th>Stock</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in low_stock %}
+                    <tr>
+                        <td>{{ p.name }}</td>
+                        <td class="{% if p.stock == 0 %}stock-zero{% else %}stock-low{% endif %}">{{ p.stock }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="2">Aucune alerte stock.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div>
+            <h2>Top 5 produits</h2>
+            <table class="admin-table">
+                <thead>
+                    <tr>
+                        <th>Produit</th>
+                        <th>Quantite vendue</th>
+                        <th>Revenu (CDF)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in top_products %}
+                    <tr>
+                        <td>{{ p.name }}</td>
+                        <td>{{ p.total_qty }}</td>
+                        <td>{{ "%.0f"|format(p.total_revenue) }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="3">Aucune vente.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<section class="admin-section">
+    <h2>Acces rapide</h2>
+    <div class="admin-links">
+        <a href="{{ url_for('admin_products') }}" class="btn-back">Gerer les produits</a>
+        <a href="{{ url_for('admin_shops') }}" class="btn-back">Gerer les shops</a>
+        <a href="{{ url_for('admin_orders') }}" class="btn-back">Gerer les commandes</a>
+    </div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
-(function () {
-    const el = document.getElementById('chart-data');
-    const labels       = JSON.parse(el.dataset.labels);
-    const salesData    = JSON.parse(el.dataset.sales);
-    const orderCounts  = JSON.parse(el.dataset.orders);
-    const topLabels    = JSON.parse(el.dataset.topLabels);
-    const topQty       = JSON.parse(el.dataset.topQty);
-    const statusLabels = JSON.parse(el.dataset.statusLabels);
-    const statusData   = JSON.parse(el.dataset.statusData);
+const rouge = '#ff1a1a';
+const rougeClair = 'rgba(255, 60, 60, 0.25)';
 
-    Chart.defaults.color = '#999';
-    Chart.defaults.font.family = "'Segoe UI', -apple-system, sans-serif";
-    Chart.defaults.font.size = 12;
+const ordersByStatus = {{ orders_by_status|tojson }};
+const productsByShop = {{ products_by_shop|tojson }};
+const ordersLast7 = {{ orders_last_7|tojson }};
 
-    const gridColor = 'rgba(255,255,255,0.05)';
-    const tooltipStyle = {
-        backgroundColor: '#1a0000',
-        borderColor: '#ff1a1a',
-        borderWidth: 1,
-        padding: 12,
-        titleColor: '#fff',
-        bodyColor: '#ff9999'
-    };
+Chart.defaults.color = '#ff9999';
+Chart.defaults.borderColor = 'rgba(255, 60, 60, 0.15)';
+Chart.defaults.font.family = "'Segoe UI', sans-serif";
 
-    // 1. Ventes 7 jours
-    new Chart(document.getElementById('salesChart'), {
-        type: 'bar',
-        data: {
-            labels: labels,
-            datasets: [{
-                data: salesData,
-                backgroundColor: 'rgba(255,26,26,0.85)',
-                borderColor: '#ff1a1a',
-                borderWidth: 0,
-                borderRadius: 6,
-                hoverBackgroundColor: '#ff1a1a',
-                maxBarThickness: 50
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { display: false },
-                tooltip: Object.assign({}, tooltipStyle, {
-                    callbacks: { label: ctx => `${Number(ctx.parsed.y).toFixed(2)} $` }
-                })
-            },
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    ticks: { callback: v => v + ' $', color: '#666' },
-                    grid: { color: gridColor },
-                    border: { display: false }
-                },
-                x: { grid: { display: false }, ticks: { color: '#666' }, border: { display: false } }
-            }
+const labelsStatus = ordersByStatus.map(o => o.status);
+const dataStatus = ordersByStatus.map(o => o.total);
+new Chart(document.getElementById('chartStatus'), {
+    type: 'doughnut',
+    data: {
+        labels: labelsStatus,
+        datasets: [{
+            data: dataStatus,
+            backgroundColor: ['#ff1a1a', '#ff4d4d', '#ff8080', '#cc0000', '#990000', '#660000'],
+            borderColor: '#1a0000',
+            borderWidth: 2,
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: { position: 'bottom', labels: { color: '#ff9999', padding: 14 } }
         }
-    });
+    }
+});
 
-    // 2. Top 5 produits
-    new Chart(document.getElementById('topChart'), {
-        type: 'bar',
-        data: {
-            labels: topLabels,
-            datasets: [{
-                data: topQty,
-                backgroundColor: [
-                    'rgba(255,26,26,0.9)',
-                    'rgba(255,60,60,0.8)',
-                    'rgba(255,100,100,0.7)',
-                    'rgba(255,150,150,0.6)',
-                    'rgba(255,200,200,0.5)'
-                ],
-                borderRadius: 6,
-                maxBarThickness: 28
-            }]
-        },
-        options: {
-            indexAxis: 'y',
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { display: false },
-                tooltip: tooltipStyle
-            },
-            scales: {
-                x: {
-                    beginAtZero: true,
-                    ticks: { color: '#666', stepSize: 1 },
-                    grid: { color: gridColor },
-                    border: { display: false }
-                },
-                y: {
-                    ticks: { color: '#ccc', font: { size: 11 } },
-                    grid: { display: false },
-                    border: { display: false }
-                }
-            }
+const labelsDays = ordersLast7.map(d => d.day);
+const dataDays = ordersLast7.map(d => d.total);
+new Chart(document.getElementById('chartDays'), {
+    type: 'line',
+    data: {
+        labels: labelsDays,
+        datasets: [{
+            label: 'Commandes',
+            data: dataDays,
+            borderColor: rouge,
+            backgroundColor: rougeClair,
+            fill: true,
+            tension: 0.35,
+            pointBackgroundColor: rouge,
+            pointBorderColor: '#fff',
+            pointRadius: 5,
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+            y: { beginAtZero: true, grid: { color: 'rgba(255,60,60,0.1)' } },
+            x: { grid: { display: false } }
         }
-    });
+    }
+});
 
-    // 3. Statuts (doughnut)
-    const statusColors = {
-        'pending': '#ff9900',
-        'confirmed': '#00aaff',
-        'paid': '#00cc66',
-        'shipped': '#9955ff',
-        'delivered': '#00aa44',
-        'cancelled': '#666666'
-    };
-    const statusBg = statusLabels.map(s => statusColors[s] || '#ff1a1a');
-
-    new Chart(document.getElementById('statusChart'), {
-        type: 'doughnut',
-        data: {
-            labels: statusLabels,
-            datasets: [{
-                data: statusData,
-                backgroundColor: statusBg,
-                borderColor: '#1a0000',
-                borderWidth: 3,
-                hoverOffset: 8
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            cutout: '65%',
-            plugins: {
-                legend: {
-                    position: 'bottom',
-                    labels: {
-                        padding: 15,
-                        font: { size: 11 },
-                        color: '#999',
-                        usePointStyle: true,
-                        pointStyle: 'circle'
-                    }
-                },
-                tooltip: tooltipStyle
-            }
+const labelsShops = productsByShop.map(s => 'Shop ' + s.numero);
+const dataShops = productsByShop.map(s => s.total);
+new Chart(document.getElementById('chartShops'), {
+    type: 'bar',
+    data: {
+        labels: labelsShops,
+        datasets: [{
+            label: 'Produits',
+            data: dataShops,
+            backgroundColor: 'rgba(255, 60, 60, 0.55)',
+            borderColor: rouge,
+            borderWidth: 1.5,
+            borderRadius: 6,
+        }]
+    },
+    options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+            x: { beginAtZero: true, grid: { color: 'rgba(255,60,60,0.1)' } },
+            y: { grid: { display: false } }
         }
-    });
-
-    // 4. Commandes / jour
-    new Chart(document.getElementById('orderChart'), {
-        type: 'line',
-        data: {
-            labels: labels,
-            datasets: [{
-                data: orderCounts,
-                borderColor: '#ff1a1a',
-                backgroundColor: (ctx) => {
-                    const g = ctx.chart.ctx.createLinearGradient(0, 0, 0, 260);
-                    g.addColorStop(0, 'rgba(255,26,26,0.3)');
-                    g.addColorStop(1, 'rgba(255,26,26,0)');
-                    return g;
-                },
-                borderWidth: 2.5,
-                tension: 0.4,
-                fill: true,
-                pointBackgroundColor: '#ff1a1a',
-                pointBorderColor: '#fff',
-                pointBorderWidth: 2,
-                pointRadius: 5,
-                pointHoverRadius: 8
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false }, tooltip: tooltipStyle },
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    ticks: { stepSize: 1, color: '#666' },
-                    grid: { color: gridColor },
-                    border: { display: false }
-                },
-                x: { grid: { display: false }, ticks: { color: '#666' }, border: { display: false } }
-            }
-        }
-    });
-})();
+    }
+});
 </script>
+
 {% endblock %}
