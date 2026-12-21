@@ -1,26 +1,35 @@
 import os
-import sqlite3
 import re
-import secrets
 import time
+import secrets
 from functools import wraps
 from datetime import datetime, timedelta
+
+import psycopg2
+import psycopg2.extras
+from psycopg2 import errors as pg_errors
+
 from flask import (
     Flask, render_template, request, redirect, url_for,
     session, flash, g, abort, jsonify
 )
 from werkzeug.security import generate_password_hash, check_password_hash
-from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.utils import secure_filename
+from werkzeug.middleware.proxy_fix import ProxyFix
+
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.path.join(BASE_DIR, "els.db")
 UPLOAD_FOLDER = os.path.join(BASE_DIR, "static", "images", "products")
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "webp"}
 
+DATABASE_URL = os.environ.get("DATABASE_URL")
+if not DATABASE_URL:
+    raise RuntimeError("La variable d'environnement DATABASE_URL est manquante.")
+
 app = Flask(__name__)
-app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
 app.secret_key = os.environ.get("SECRET_KEY", "dev-secret-change-me-in-production")
+
+app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
 
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
@@ -28,40 +37,18 @@ app.config.update(
     SESSION_COOKIE_SECURE=os.environ.get("FLASK_ENV") == "production",
     PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
 )
-@app.before_request
-def force_https():
-    if os.environ.get("FLASK_ENV") == "production":
-        if not request.is_secure and not request.path.startswith("/static/"):
-            url = request.url.replace("http://", "https://", 1)
-            return redirect(url, code=301)
-@app.after_request
-def add_cache_headers(response):
-    if request.path.startswith("/static/"):
-        response.cache_control.max_age = 86400
-        response.cache_control.public = True
-    return response
+
+
+# ---------------------------------------------------------------------------
+# Base de donnees (PostgreSQL)
+# ---------------------------------------------------------------------------
 def get_db():
     if "db" not in g:
-        g.db = sqlite3.connect(DB_PATH)
-        g.db.row_factory = sqlite3.Row
-        g.db.execute("PRAGMA foreign_keys = ON")
-        g.db.execute("PRAGMA journal_mode = WAL")
-        g.db.execute("PRAGMA synchronous = NORMAL")
-        g.db.execute("PRAGMA cache_size = -64000")
-        g.db.execute("PRAGMA temp_store = MEMORY")
+        g.db = psycopg2.connect(DATABASE_URL, cursor_factory=psycopg2.extras.RealDictCursor)
+        g.db.autocommit = False
     return g.db
 
-@app.after_request
-def add_security_headers(response):
-    response.headers["X-Frame-Options"] = "DENY"
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["X-XSS-Protection"] = "1; mode=block"
-    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-    if os.environ.get("FLASK_ENV") == "production":
-        response.headers["Strict-Transport-Security"] = (
-            "max-age=31536000; includeSubDomains; preload"
-        )
-    return response
+
 @app.teardown_appcontext
 def close_db(exception):
     db = g.pop("db", None)
@@ -70,12 +57,12 @@ def close_db(exception):
 
 
 def init_db():
-    conn = sqlite3.connect(DB_PATH)
+    conn = psycopg2.connect(DATABASE_URL)
     c = conn.cursor()
 
     c.execute("""
         CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            id SERIAL PRIMARY KEY,
             name TEXT NOT NULL,
             email TEXT UNIQUE NOT NULL,
             password TEXT NOT NULL,
@@ -86,14 +73,14 @@ def init_db():
 
     c.execute("""
         CREATE TABLE IF NOT EXISTS products (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            id SERIAL PRIMARY KEY,
             name TEXT NOT NULL,
             description TEXT,
-            price_retail REAL NOT NULL DEFAULT 0,
-            price_wholesale REAL NOT NULL DEFAULT 0,
+            price_retail DOUBLE PRECISION NOT NULL DEFAULT 0,
+            price_wholesale DOUBLE PRECISION NOT NULL DEFAULT 0,
             min_wholesale_qty INTEGER NOT NULL DEFAULT 1,
-            price_detail REAL NOT NULL DEFAULT 0,
-            price_gros REAL NOT NULL DEFAULT 0,
+            price_detail DOUBLE PRECISION NOT NULL DEFAULT 0,
+            price_gros DOUBLE PRECISION NOT NULL DEFAULT 0,
             image TEXT,
             stock INTEGER NOT NULL DEFAULT 0,
             active INTEGER NOT NULL DEFAULT 1,
@@ -104,7 +91,7 @@ def init_db():
 
     c.execute("""
         CREATE TABLE IF NOT EXISTS shops (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            id SERIAL PRIMARY KEY,
             numero TEXT UNIQUE NOT NULL,
             nom TEXT NOT NULL,
             quartier TEXT NOT NULL DEFAULT 'Lubumbashi',
@@ -116,57 +103,54 @@ def init_db():
 
     c.execute("""
         CREATE TABLE IF NOT EXISTS product_shops (
-            product_id INTEGER NOT NULL,
-            shop_id INTEGER NOT NULL,
+            product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+            shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
             stock INTEGER NOT NULL DEFAULT 0,
-            PRIMARY KEY (product_id, shop_id),
-            FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
-            FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE
+            PRIMARY KEY (product_id, shop_id)
         )
     """)
 
     c.execute("""
         CREATE TABLE IF NOT EXISTS orders (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER NOT NULL,
-            shop_id INTEGER,
-            subtotal REAL NOT NULL DEFAULT 0,
-            discount REAL NOT NULL DEFAULT 0,
-            delivery_fee REAL NOT NULL DEFAULT 0,
-            total REAL NOT NULL DEFAULT 0,
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id),
+            shop_id INTEGER REFERENCES shops(id),
+            subtotal DOUBLE PRECISION NOT NULL DEFAULT 0,
+            discount DOUBLE PRECISION NOT NULL DEFAULT 0,
+            delivery_fee DOUBLE PRECISION NOT NULL DEFAULT 0,
+            total DOUBLE PRECISION NOT NULL DEFAULT 0,
             status TEXT NOT NULL DEFAULT 'en_attente',
             payment_method TEXT,
             payment_status TEXT NOT NULL DEFAULT 'non_paye',
             payment_phone TEXT,
             delivery_zone TEXT,
             delivery_address TEXT,
-            latitude REAL,
-            longitude REAL,
+            latitude DOUBLE PRECISION,
+            longitude DOUBLE PRECISION,
             notes TEXT,
             phone TEXT,
             address TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            validated_at TIMESTAMP,
-            FOREIGN KEY (user_id) REFERENCES users(id),
-            FOREIGN KEY (shop_id) REFERENCES shops(id)
+            validated_at TIMESTAMP
         )
     """)
 
     c.execute("""
         CREATE TABLE IF NOT EXISTS order_items (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            order_id INTEGER NOT NULL,
-            product_id INTEGER NOT NULL,
+            id SERIAL PRIMARY KEY,
+            order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+            product_id INTEGER NOT NULL REFERENCES products(id),
+            product_name TEXT,
             quantity INTEGER NOT NULL DEFAULT 1,
-            price REAL NOT NULL,
-            FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
-            FOREIGN KEY (product_id) REFERENCES products(id)
+            unit_price DOUBLE PRECISION NOT NULL DEFAULT 0,
+            price_type TEXT,
+            line_total DOUBLE PRECISION NOT NULL DEFAULT 0
         )
     """)
 
     c.execute("""
         CREATE TABLE IF NOT EXISTS admin_logs (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            id SERIAL PRIMARY KEY,
             user_id INTEGER NOT NULL,
             action TEXT NOT NULL,
             details TEXT,
@@ -195,9 +179,9 @@ def admin_required(f):
             flash("Veuillez vous connecter.", "error")
             return redirect(url_for("login"))
         db = get_db()
-        user = db.execute(
-            "SELECT is_admin FROM users WHERE id=?", (session["user_id"],)
-        ).fetchone()
+        cur = db.cursor()
+        cur.execute("SELECT is_admin FROM users WHERE id=%s", (session["user_id"],))
+        user = cur.fetchone()
         if not user or not user["is_admin"]:
             abort(403)
         return f(*args, **kwargs)
@@ -211,21 +195,12 @@ def validate_email(email):
 def allowed_file(filename):
     return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
 
-def get_csrf_token():
-    if "_csrf_token" not in session:
-        session["_csrf_token"] = secrets.token_hex(32)
-    return session["_csrf_token"]
 
-
-def verify_csrf():
-    token = request.form.get("_csrf_token") or ""
-    expected = session.get("_csrf_token", "")
-    if not expected or not secrets.compare_digest(token, expected):
-        abort(403)
 def log_admin(action, details=""):
     db = get_db()
-    db.execute(
-        "INSERT INTO admin_logs (user_id, action, details) VALUES (?, ?, ?)",
+    cur = db.cursor()
+    cur.execute(
+        "INSERT INTO admin_logs (user_id, action, details) VALUES (%s, %s, %s)",
         (session.get("user_id"), action, details)
     )
     db.commit()
@@ -253,6 +228,21 @@ def get_cart_count():
     if isinstance(cart, dict):
         return sum(cart.values())
     return len(cart)
+
+
+def get_csrf_token():
+    if "_csrf_token" not in session:
+        session["_csrf_token"] = secrets.token_hex(32)
+    return session["_csrf_token"]
+
+
+def verify_csrf():
+    token = request.form.get("_csrf_token") or ""
+    expected = session.get("_csrf_token", "")
+    if not expected or not secrets.compare_digest(token, expected):
+        abort(403)
+
+
 @app.context_processor
 def inject_globals():
     return {
@@ -261,13 +251,41 @@ def inject_globals():
         "csrf_token": get_csrf_token(),
     }
 
+
 @app.before_request
 def csrf_protect():
     if request.method == "POST":
-        # Exclure les routes qui n'ont pas de formulaire (API, etc.)
-        # Ici on protege tout sauf /api/
         if not request.path.startswith("/api/"):
             verify_csrf()
+
+
+@app.before_request
+def force_https():
+    if os.environ.get("FLASK_ENV") == "production":
+        if not request.is_secure and not request.path.startswith("/static/"):
+            url = request.url.replace("http://", "https://", 1)
+            return redirect(url, code=301)
+
+
+@app.after_request
+def add_security_headers(response):
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-XSS-Protection"] = "1; mode=block"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    if os.environ.get("FLASK_ENV") == "production":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains; preload"
+    return response
+
+
+@app.after_request
+def add_cache_headers(response):
+    if request.path.startswith("/static/"):
+        response.cache_control.max_age = 86400
+        response.cache_control.public = True
+    return response
+
+
 @app.errorhandler(403)
 def forbidden(e):
     return render_template("403.html"), 403
@@ -283,6 +301,9 @@ def server_error(e):
     return render_template("500.html"), 500
 
 
+# ---------------------------------------------------------------------------
+# Authentification
+# ---------------------------------------------------------------------------
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
@@ -294,9 +315,9 @@ def login():
             return render_template("login.html")
 
         db = get_db()
-        user = db.execute(
-            "SELECT * FROM users WHERE email=?", (email,)
-        ).fetchone()
+        cur = db.cursor()
+        cur.execute("SELECT * FROM users WHERE email=%s", (email,))
+        user = cur.fetchone()
         if user and check_password_hash(user["password"], password):
             session.clear()
             session["user_id"] = user["id"]
@@ -327,15 +348,17 @@ def register():
             flash("Les mots de passe ne correspondent pas.", "error")
         else:
             db = get_db()
+            cur = db.cursor()
             try:
-                db.execute(
-                    "INSERT INTO users (name, email, password) VALUES (?, ?, ?)",
+                cur.execute(
+                    "INSERT INTO users (name, email, password) VALUES (%s, %s, %s)",
                     (name, email, generate_password_hash(password))
                 )
                 db.commit()
                 flash("Compte cree. Connectez-vous.", "success")
                 return redirect(url_for("login"))
-            except sqlite3.IntegrityError:
+            except pg_errors.UniqueViolation:
+                db.rollback()
                 flash("Cet email est deja utilise.", "error")
     return render_template("register.html")
 
@@ -346,16 +369,18 @@ def logout():
     return redirect(url_for("login"))
 
 
+# ---------------------------------------------------------------------------
+# Boutique
+# ---------------------------------------------------------------------------
 @app.route("/")
 @login_required
 def home():
     db = get_db()
-    products = db.execute(
-        "SELECT * FROM products ORDER BY name"
-    ).fetchall()
-    shops = db.execute(
-        "SELECT * FROM shops WHERE actif=1 ORDER BY numero"
-    ).fetchall()
+    cur = db.cursor()
+    cur.execute("SELECT * FROM products ORDER BY name")
+    products = cur.fetchall()
+    cur.execute("SELECT * FROM shops WHERE actif=1 ORDER BY numero")
+    shops = cur.fetchall()
     return render_template("index.html", products=products, shops=shops)
 
 
@@ -363,28 +388,32 @@ def home():
 @login_required
 def product_detail(pid):
     db = get_db()
-    product = db.execute(
-        "SELECT * FROM products WHERE id=?", (pid,)
-    ).fetchone()
+    cur = db.cursor()
+    cur.execute("SELECT * FROM products WHERE id=%s", (pid,))
+    product = cur.fetchone()
     if not product:
         abort(404)
-    shops = db.execute("""
+    cur.execute("""
         SELECT s.*, ps.stock
         FROM shops s
         JOIN product_shops ps ON ps.shop_id = s.id
-        WHERE ps.product_id = ? AND s.actif = 1
+        WHERE ps.product_id = %s AND s.actif = 1
         ORDER BY s.numero
-    """, (pid,)).fetchall()
+    """, (pid,))
+    shops = cur.fetchall()
     return render_template("product_detail.html", product=product, shops=shops)
 
 
+# ---------------------------------------------------------------------------
+# Shops
+# ---------------------------------------------------------------------------
 @app.route("/shops")
 @login_required
 def shops():
     db = get_db()
-    all_shops = db.execute(
-        "SELECT * FROM shops WHERE actif=1 ORDER BY numero"
-    ).fetchall()
+    cur = db.cursor()
+    cur.execute("SELECT * FROM shops WHERE actif=1 ORDER BY numero")
+    all_shops = cur.fetchall()
     return render_template("shops.html", shops=all_shops)
 
 
@@ -392,18 +421,19 @@ def shops():
 @login_required
 def shop_detail(sid):
     db = get_db()
-    shop = db.execute(
-        "SELECT * FROM shops WHERE id=? AND actif=1", (sid,)
-    ).fetchone()
+    cur = db.cursor()
+    cur.execute("SELECT * FROM shops WHERE id=%s AND actif=1", (sid,))
+    shop = cur.fetchone()
     if not shop:
         abort(404)
-    products = db.execute("""
+    cur.execute("""
         SELECT p.*, ps.stock
         FROM products p
         JOIN product_shops ps ON ps.product_id = p.id
-        WHERE ps.shop_id = ? AND ps.stock > 0
+        WHERE ps.shop_id = %s AND ps.stock > 0
         ORDER BY p.name
-    """, (sid,)).fetchall()
+    """, (sid,))
+    products = cur.fetchall()
     return render_template("shop_detail.html", shop=shop, products=products)
 
 
@@ -411,12 +441,15 @@ def shop_detail(sid):
 @login_required
 def api_shops():
     db = get_db()
-    rows = db.execute(
-        "SELECT id, numero, nom, quartier FROM shops WHERE actif=1 ORDER BY numero"
-    ).fetchall()
+    cur = db.cursor()
+    cur.execute("SELECT id, numero, nom, quartier FROM shops WHERE actif=1 ORDER BY numero")
+    rows = cur.fetchall()
     return jsonify([dict(r) for r in rows])
 
 
+# ---------------------------------------------------------------------------
+# Panier
+# ---------------------------------------------------------------------------
 @app.route("/cart")
 @login_required
 def cart():
@@ -425,11 +458,10 @@ def cart():
     total = 0.0
     if cart:
         db = get_db()
-        ids = list(cart.keys())
-        placeholders = ",".join("?" * len(ids))
-        rows = db.execute(
-            f"SELECT * FROM products WHERE id IN ({placeholders})", ids
-        ).fetchall()
+        cur = db.cursor()
+        ids = [int(k) for k in cart.keys()]
+        cur.execute("SELECT * FROM products WHERE id = ANY(%s)", (ids,))
+        rows = cur.fetchall()
         by_id = {str(r["id"]): r for r in rows}
         for pid_str, qty in cart.items():
             if pid_str in by_id:
@@ -452,10 +484,9 @@ def cart():
 @login_required
 def add_to_cart(pid):
     db = get_db()
-    product = db.execute(
-        "SELECT id FROM products WHERE id=?", (pid,)
-    ).fetchone()
-    if not product:
+    cur = db.cursor()
+    cur.execute("SELECT id FROM products WHERE id=%s", (pid,))
+    if not cur.fetchone():
         abort(404)
     cart = session.get("cart", {})
     key = str(pid)
@@ -492,6 +523,10 @@ def remove_from_cart(pid):
     session["cart"] = cart
     return redirect(url_for("cart"))
 
+
+# ---------------------------------------------------------------------------
+# Commandes
+# ---------------------------------------------------------------------------
 @app.route("/checkout", methods=["GET", "POST"])
 @login_required
 def checkout():
@@ -501,11 +536,10 @@ def checkout():
         flash("Votre panier est vide.", "error")
         return redirect(url_for("cart"))
 
-    ids = list(cart.keys())
-    placeholders = ",".join("?" * len(ids))
-    rows = db.execute(
-        f"SELECT * FROM products WHERE id IN ({placeholders})", ids
-    ).fetchall()
+    cur = db.cursor()
+    ids = [int(k) for k in cart.keys()]
+    cur.execute("SELECT * FROM products WHERE id = ANY(%s)", (ids,))
+    rows = cur.fetchall()
     by_id = {str(r["id"]): r for r in rows}
     items = []
     total = 0.0
@@ -522,9 +556,8 @@ def checkout():
             })
             total += p["price_detail"] * qty
 
-    shops = db.execute(
-        "SELECT * FROM shops WHERE actif=1 ORDER BY numero"
-    ).fetchall()
+    cur.execute("SELECT * FROM shops WHERE actif=1 ORDER BY numero")
+    shops = cur.fetchall()
 
     if request.method == "POST":
         shop_id = request.form.get("shop_id", type=int)
@@ -536,50 +569,48 @@ def checkout():
 
         if not shop_id:
             flash("Veuillez choisir un shop.", "error")
-            return render_template(
-                "checkout.html", items=items, total=total, shops=shops
-            )
-        shop = db.execute(
-            "SELECT id FROM shops WHERE id=? AND actif=1", (shop_id,)
-        ).fetchone()
-        if not shop:
+            return render_template("checkout.html", items=items, total=total, shops=shops)
+        cur.execute("SELECT id FROM shops WHERE id=%s AND actif=1", (shop_id,))
+        if not cur.fetchone():
             flash("Shop invalide.", "error")
-            return render_template(
-                "checkout.html", items=items, total=total, shops=shops
-            )
+            return render_template("checkout.html", items=items, total=total, shops=shops)
 
-        cur = db.execute(
+        cur.execute(
             """INSERT INTO orders
                (user_id, shop_id, subtotal, discount, delivery_fee, total,
                 status, payment_method, payment_status, payment_phone,
                 delivery_zone, delivery_address, latitude, longitude,
                 phone, address)
-               VALUES (?, ?, ?, 0, 0, ?, 'en_attente', ?, 'non_paye', ?,
-                       ?, ?, ?, ?, ?, ?)""",
+               VALUES (%s, %s, %s, 0, 0, %s, 'en_attente', %s, 'non_paye', %s,
+                       %s, %s, %s, %s, %s, %s)
+               RETURNING id""",
             (session["user_id"], shop_id, total, total,
              payment_method, phone, "Lubumbashi", address or "",
              latitude, longitude, phone, address or "")
         )
-        order_id = cur.lastrowid
+        order_id = cur.fetchone()["id"]
         for item in items:
-            db.execute(
-                """INSERT INTO order_items (order_id, product_id, quantity, price)
-                   VALUES (?, ?, ?, ?)""",
-                (order_id, item["id"], item["quantity"], item["price_detail"])
+            cur.execute(
+                """INSERT INTO order_items
+                   (order_id, product_id, product_name, quantity, unit_price, line_total)
+                   VALUES (%s, %s, %s, %s, %s, %s)""",
+                (order_id, item["id"], item["name"], item["quantity"],
+                 item["price_detail"], item["subtotal"])
             )
         db.commit()
         session["cart"] = {}
         return redirect(url_for("order_success", oid=order_id))
 
-    
+    return render_template("checkout.html", items=items, total=total, shops=shops)
+
+
 @app.route("/order/success/<int:oid>")
 @login_required
 def order_success(oid):
     db = get_db()
-    order = db.execute(
-        "SELECT * FROM orders WHERE id=? AND user_id=?",
-        (oid, session["user_id"])
-    ).fetchone()
+    cur = db.cursor()
+    cur.execute("SELECT * FROM orders WHERE id=%s AND user_id=%s", (oid, session["user_id"]))
+    order = cur.fetchone()
     if not order:
         abort(404)
     return render_template("order_success.html", order=order)
@@ -589,10 +620,12 @@ def order_success(oid):
 @login_required
 def my_orders():
     db = get_db()
-    orders = db.execute(
-        "SELECT * FROM orders WHERE user_id=? ORDER BY created_at DESC",
+    cur = db.cursor()
+    cur.execute(
+        "SELECT * FROM orders WHERE user_id=%s ORDER BY created_at DESC",
         (session["user_id"],)
-    ).fetchall()
+    )
+    orders = cur.fetchall()
     return render_template("my_orders.html", orders=orders)
 
 
@@ -600,18 +633,18 @@ def my_orders():
 @login_required
 def order_detail(oid):
     db = get_db()
-    order = db.execute(
-        "SELECT * FROM orders WHERE id=? AND user_id=?",
-        (oid, session["user_id"])
-    ).fetchone()
+    cur = db.cursor()
+    cur.execute("SELECT * FROM orders WHERE id=%s AND user_id=%s", (oid, session["user_id"]))
+    order = cur.fetchone()
     if not order:
         abort(404)
-    items = db.execute("""
+    cur.execute("""
         SELECT oi.*, p.name, p.image
         FROM order_items oi
         JOIN products p ON p.id = oi.product_id
-        WHERE oi.order_id = ?
-    """, (oid,)).fetchall()
+        WHERE oi.order_id = %s
+    """, (oid,))
+    items = cur.fetchall()
     return render_template("order_detail.html", order=order, items=items)
 
 
@@ -619,10 +652,9 @@ def order_detail(oid):
 @login_required
 def order_tracking(oid):
     db = get_db()
-    order = db.execute(
-        "SELECT * FROM orders WHERE id=? AND user_id=?",
-        (oid, session["user_id"])
-    ).fetchone()
+    cur = db.cursor()
+    cur.execute("SELECT * FROM orders WHERE id=%s AND user_id=%s", (oid, session["user_id"]))
+    order = cur.fetchone()
     if not order:
         abort(404)
     return render_template("order_tracking.html", order=order)
@@ -632,33 +664,38 @@ def order_tracking(oid):
 @login_required
 def invoice(oid):
     db = get_db()
-    order = db.execute(
-        "SELECT * FROM orders WHERE id=? AND user_id=?",
-        (oid, session["user_id"])
-    ).fetchone()
+    cur = db.cursor()
+    cur.execute("SELECT * FROM orders WHERE id=%s AND user_id=%s", (oid, session["user_id"]))
+    order = cur.fetchone()
     if not order:
         abort(404)
-    items = db.execute("""
+    cur.execute("""
         SELECT oi.*, p.name
         FROM order_items oi
         JOIN products p ON p.id = oi.product_id
-        WHERE oi.order_id = ?
-    """, (oid,)).fetchall()
+        WHERE oi.order_id = %s
+    """, (oid,))
+    items = cur.fetchall()
     return render_template("invoice.html", order=order, items=items)
 
 
+# ---------------------------------------------------------------------------
+# Admin
+# ---------------------------------------------------------------------------
 @app.route("/admin")
 @admin_required
 def admin_dashboard():
     db = get_db()
+    cur = db.cursor()
 
-    row = db.execute("""
+    cur.execute("""
         SELECT
             (SELECT COUNT(*) FROM products) AS products,
             (SELECT COUNT(*) FROM shops WHERE actif=1) AS shops,
             (SELECT COUNT(*) FROM orders) AS orders,
             (SELECT COUNT(*) FROM users) AS users
-    """).fetchone()
+    """)
+    row = cur.fetchone()
     stats = {
         "products": row["products"],
         "shops": row["shops"],
@@ -666,62 +703,54 @@ def admin_dashboard():
         "users": row["users"],
     }
 
-    orders_by_status = db.execute("""
-        SELECT status, COUNT(*) AS total
-        FROM orders GROUP BY status
-    """).fetchall()
+    cur.execute("SELECT status, COUNT(*) AS total FROM orders GROUP BY status")
+    orders_by_status = cur.fetchall()
 
-    products_by_shop = db.execute("""
+    cur.execute("""
         SELECT s.numero, COUNT(ps.product_id) AS total
         FROM shops s
         LEFT JOIN product_shops ps ON ps.shop_id = s.id
-        GROUP BY s.id
+        GROUP BY s.id, s.numero
         ORDER BY total DESC
         LIMIT 8
-    """).fetchall()
+    """)
+    products_by_shop = cur.fetchall()
 
-    orders_last_7 = db.execute("""
+    cur.execute("""
         SELECT DATE(created_at) AS day, COUNT(*) AS total
         FROM orders
-        WHERE created_at >= DATE('now', '-7 days')
+        WHERE created_at >= CURRENT_DATE - INTERVAL '7 days'
         GROUP BY DATE(created_at)
         ORDER BY day
-    """).fetchall()
+    """)
+    orders_last_7 = cur.fetchall()
 
-    revenue = db.execute("""
-        SELECT COALESCE(SUM(total), 0) FROM orders WHERE status != 'annulee'
-    """).fetchone()[0]
+    cur.execute("SELECT COALESCE(SUM(total), 0) AS revenue FROM orders WHERE status != 'annulee'")
+    revenue = cur.fetchone()["revenue"]
 
-    # 5 dernieres commandes
-    last_orders = db.execute("""
+    cur.execute("""
         SELECT o.*, u.name AS user_name, s.numero AS shop_numero
         FROM orders o
         JOIN users u ON u.id = o.user_id
         LEFT JOIN shops s ON s.id = o.shop_id
         ORDER BY o.created_at DESC
         LIMIT 5
-    """).fetchall()
+    """)
+    last_orders = cur.fetchall()
 
-    # Alertes stock faible (< 5)
-    low_stock = db.execute("""
-        SELECT id, name, stock
-        FROM products
-        WHERE stock < 5
-        ORDER BY stock ASC
-        LIMIT 10
-    """).fetchall()
+    cur.execute("SELECT id, name, stock FROM products WHERE stock < 5 ORDER BY stock ASC LIMIT 10")
+    low_stock = cur.fetchall()
 
-        # Top 5 produits les plus commandes
-    top_products = db.execute("""
-        SELECT p.name,
-               SUM(oi.quantity) AS total_qty,
-               SUM(oi.line_total) AS total_revenue
+    cur.execute("""
+        SELECT p.name, SUM(oi.quantity) AS total_qty, SUM(oi.line_total) AS total_revenue
         FROM order_items oi
         JOIN products p ON p.id = oi.product_id
-        GROUP BY p.id
+        GROUP BY p.id, p.name
         ORDER BY total_qty DESC
         LIMIT 5
-    """).fetchall()
+    """)
+    top_products = cur.fetchall()
+
     return render_template(
         "admin/dashboard.html",
         stats=stats,
@@ -734,48 +763,17 @@ def admin_dashboard():
         top_products=top_products,
     )
 
-@app.route("/admin/shops")
-@admin_required
-def admin_shops():
-    db = get_db()
-    all_shops = db.execute(
-        "SELECT * FROM shops ORDER BY numero"
-    ).fetchall()
-    return render_template("admin/shops.html", shops=all_shops)
 
-
-@app.route("/admin/shops/<int:sid>/products")
-@admin_required
-def admin_shop_products(sid):
-    db = get_db()
-    shop = db.execute(
-        "SELECT * FROM shops WHERE id=?", (sid,)
-    ).fetchone()
-    if not shop:
-        abort(404)
-    products = db.execute("""
-        SELECT p.*, ps.stock AS shop_stock
-        FROM products p
-        LEFT JOIN product_shops ps
-          ON ps.product_id = p.id AND ps.shop_id = ?
-        ORDER BY p.name
-    """, (sid,)).fetchall()
-    return render_template(
-        "admin/shop_products.html", shop=shop, products=products
-    )
 @app.route("/admin/products")
 @admin_required
 def admin_products():
     db = get_db()
-    products = db.execute(
-        "SELECT * FROM products ORDER BY name"
-    ).fetchall()
-    shops = db.execute(
-        "SELECT * FROM shops ORDER BY numero"
-    ).fetchall()
-    return render_template(
-        "admin/products.html", products=products, shops=shops
-    )
+    cur = db.cursor()
+    cur.execute("SELECT * FROM products ORDER BY name")
+    products = cur.fetchall()
+    cur.execute("SELECT * FROM shops ORDER BY numero")
+    shops = cur.fetchall()
+    return render_template("admin/products.html", products=products, shops=shops)
 
 
 @app.route("/admin/products/add", methods=["POST"])
@@ -803,20 +801,21 @@ def admin_add_product():
             os.makedirs(UPLOAD_FOLDER, exist_ok=True)
             file.save(os.path.join(UPLOAD_FOLDER, image_filename))
         else:
-            flash("Format d'image non autorise (png, jpg, jpeg, gif, webp).", "error")
+            flash("Format d'image non autorise.", "error")
             return redirect(url_for("admin_products"))
 
     db = get_db()
-    cur = db.execute(
+    cur = db.cursor()
+    cur.execute(
         """INSERT INTO products
            (name, description, price_retail, price_wholesale, min_wholesale_qty,
             price_detail, price_gros, image, stock, active)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
         (name, description, price_detail, price_gros, 1,
          price_detail, price_gros, image_filename, stock, 1)
     )
     db.commit()
-    log_admin("product_add", f"id={cur.lastrowid} name={name}")
+    log_admin("product_add", f"name={name}")
     flash("Produit ajoute.", "success")
     return redirect(url_for("admin_products"))
 
@@ -825,11 +824,42 @@ def admin_add_product():
 @admin_required
 def admin_delete_product(pid):
     db = get_db()
-    db.execute("DELETE FROM products WHERE id=?", (pid,))
+    cur = db.cursor()
+    cur.execute("DELETE FROM products WHERE id=%s", (pid,))
     db.commit()
     log_admin("product_delete", f"id={pid}")
     flash("Produit supprime.", "success")
     return redirect(url_for("admin_products"))
+
+
+@app.route("/admin/shops")
+@admin_required
+def admin_shops():
+    db = get_db()
+    cur = db.cursor()
+    cur.execute("SELECT * FROM shops ORDER BY numero")
+    all_shops = cur.fetchall()
+    return render_template("admin/shops.html", shops=all_shops)
+
+
+@app.route("/admin/shops/<int:sid>/products")
+@admin_required
+def admin_shop_products(sid):
+    db = get_db()
+    cur = db.cursor()
+    cur.execute("SELECT * FROM shops WHERE id=%s", (sid,))
+    shop = cur.fetchone()
+    if not shop:
+        abort(404)
+    cur.execute("""
+        SELECT p.*, ps.stock AS shop_stock
+        FROM products p
+        LEFT JOIN product_shops ps
+          ON ps.product_id = p.id AND ps.shop_id = %s
+        ORDER BY p.name
+    """, (sid,))
+    products = cur.fetchall()
+    return render_template("admin/shop_products.html", shop=shop, products=products)
 
 
 @app.route("/admin/shops/<int:sid>/products/add", methods=["POST"])
@@ -840,20 +870,21 @@ def admin_shop_add_product(sid):
     if not product_id or stock < 0:
         flash("Donnees invalides.", "error")
         return redirect(url_for("admin_shop_products", sid=sid))
-
     db = get_db()
+    cur = db.cursor()
     try:
-        db.execute(
+        cur.execute(
             """INSERT INTO product_shops (product_id, shop_id, stock)
-               VALUES (?, ?, ?)
-               ON CONFLICT(product_id, shop_id)
-               DO UPDATE SET stock = excluded.stock""",
+               VALUES (%s, %s, %s)
+               ON CONFLICT (product_id, shop_id)
+               DO UPDATE SET stock = EXCLUDED.stock""",
             (product_id, sid, stock)
         )
         db.commit()
         log_admin("shop_product_add", f"shop={sid} product={product_id} stock={stock}")
         flash("Produit affecte au shop.", "success")
-    except sqlite3.Error:
+    except Exception:
+        db.rollback()
         flash("Erreur lors de l'affectation.", "error")
     return redirect(url_for("admin_shop_products", sid=sid))
 
@@ -862,10 +893,8 @@ def admin_shop_add_product(sid):
 @admin_required
 def admin_shop_remove_product(sid, pid):
     db = get_db()
-    db.execute(
-        "DELETE FROM product_shops WHERE shop_id=? AND product_id=?",
-        (sid, pid)
-    )
+    cur = db.cursor()
+    cur.execute("DELETE FROM product_shops WHERE shop_id=%s AND product_id=%s", (sid, pid))
     db.commit()
     log_admin("shop_product_remove", f"shop={sid} product={pid}")
     flash("Produit retire du shop.", "success")
@@ -876,13 +905,15 @@ def admin_shop_remove_product(sid, pid):
 @admin_required
 def admin_orders():
     db = get_db()
-    orders = db.execute("""
+    cur = db.cursor()
+    cur.execute("""
         SELECT o.*, u.name AS user_name, s.numero AS shop_numero
         FROM orders o
         JOIN users u ON u.id = o.user_id
         LEFT JOIN shops s ON s.id = o.shop_id
         ORDER BY o.created_at DESC
-    """).fetchall()
+    """)
+    orders = cur.fetchall()
     return render_template("admin/orders.html", orders=orders)
 
 
@@ -895,7 +926,8 @@ def admin_order_status(oid):
         flash("Statut invalide.", "error")
         return redirect(url_for("admin_orders"))
     db = get_db()
-    db.execute("UPDATE orders SET status=? WHERE id=?", (status, oid))
+    cur = db.cursor()
+    cur.execute("UPDATE orders SET status=%s WHERE id=%s", (status, oid))
     db.commit()
     log_admin("order_status", f"order={oid} status={status}")
     flash("Statut mis a jour.", "success")
@@ -906,7 +938,8 @@ def admin_order_status(oid):
 @admin_required
 def admin_confirm_payment(oid):
     db = get_db()
-    db.execute("UPDATE orders SET payment_status='paye' WHERE id=?", (oid,))
+    cur = db.cursor()
+    cur.execute("UPDATE orders SET payment_status='paye' WHERE id=%s", (oid,))
     db.commit()
     log_admin("order_payment", f"order={oid}")
     flash("Paiement confirme.", "success")
@@ -917,18 +950,23 @@ def admin_confirm_payment(oid):
 @admin_required
 def admin_order_map(oid):
     db = get_db()
-    order = db.execute("""
+    cur = db.cursor()
+    cur.execute("""
         SELECT o.*, u.name AS user_name, s.numero AS shop_numero
         FROM orders o
         JOIN users u ON u.id = o.user_id
         LEFT JOIN shops s ON s.id = o.shop_id
-        WHERE o.id = ?
-    """, (oid,)).fetchone()
+        WHERE o.id = %s
+    """, (oid,))
+    order = cur.fetchone()
     if not order:
         abort(404)
     return render_template("order_map.html", order=order)
 
 
+# ---------------------------------------------------------------------------
+# Compte
+# ---------------------------------------------------------------------------
 @app.route("/account/password", methods=["GET", "POST"])
 @login_required
 def change_password():
@@ -937,9 +975,9 @@ def change_password():
         new = request.form.get("new") or ""
         confirm = request.form.get("confirm") or ""
         db = get_db()
-        user = db.execute(
-            "SELECT * FROM users WHERE id=?", (session["user_id"],)
-        ).fetchone()
+        cur = db.cursor()
+        cur.execute("SELECT * FROM users WHERE id=%s", (session["user_id"],))
+        user = cur.fetchone()
         if not check_password_hash(user["password"], current):
             flash("Mot de passe actuel incorrect.", "error")
         elif len(new) < 8:
@@ -947,8 +985,8 @@ def change_password():
         elif new != confirm:
             flash("Les mots de passe ne correspondent pas.", "error")
         else:
-            db.execute(
-                "UPDATE users SET password=? WHERE id=?",
+            cur.execute(
+                "UPDATE users SET password=%s WHERE id=%s",
                 (generate_password_hash(new), session["user_id"])
             )
             db.commit()
@@ -969,9 +1007,13 @@ def forgot_password():
 def reset_password(token):
     return render_template("reset_password.html", token=token)
 
-# Initialiser la base au demarrage (necessaire pour Gunicorn/Render)
+
+# ---------------------------------------------------------------------------
+# Init DB au demarrage (necessaire pour Gunicorn/Render)
+# ---------------------------------------------------------------------------
 with app.app_context():
     init_db()
+
+
 if __name__ == "__main__":
-    init_db()
     app.run(debug=os.environ.get("FLASK_ENV") != "production")
