@@ -138,3 +138,56 @@ h2 { text-align: center; color: #fff; font-size: 24px; margin-bottom: 6px; }
 .flash.error   { background: rgba(255,0,0,0.2); color: #ff8080; border: 1px solid #ff1a1a; }
 .flash.success { background: rgba(0,255,100,0.15); color: #66ff99; border: 1px solid #00cc66; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+/* ================= LOGO ANIMÉ IMAGE ================= */
+.logo-anim {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin-bottom: 22px;
+    position: relative;
+}
+
+.logo-anim img {
+    max-width: 160px;
+    height: auto;
+    border-radius: 12px;
+    animation: logoFloatGlow 3.5s infinite ease-in-out;
+    filter: drop-shadow(0 10px 25px rgba(255, 26, 26, 0.7));
+    transition: transform 0.3s ease;
+}
+
+@keyframes logoFloatGlow {
+    0%, 100% {
+        transform: translateY(0) scale(1) rotate(0deg);
+        filter: drop-shadow(0 8px 20px rgba(255, 26, 26, 0.6)) brightness(1);
+    }
+    25% {
+        transform: translateY(-10px) scale(1.04) rotate(-2deg);
+        filter: drop-shadow(0 18px 35px rgba(255, 26, 26, 0.95)) brightness(1.15);
+    }
+    50% {
+        transform: translateY(0) scale(1.02) rotate(0deg);
+        filter: drop-shadow(0 12px 30px rgba(255, 60, 60, 0.85)) brightness(1.05);
+    }
+    75% {
+        transform: translateY(-6px) scale(1.04) rotate(2deg);
+        filter: drop-shadow(0 16px 32px rgba(255, 26, 26, 0.9)) brightness(1.12);
+    }
+}
+
+/* Effet halo lumineux derriere le logo */
+.logo-anim::before {
+    content: "";
+    position: absolute;
+    width: 160px;
+    height: 160px;
+    background: radial-gradient(circle, rgba(255, 26, 26, 0.45), transparent 70%);
+    border-radius: 50%;
+    animation: pulseHalo 3.5s infinite ease-in-out;
+    z-index: -1;
+}
+
+@keyframes pulseHalo {
+    0%, 100% { transform: scale(0.85); opacity: 0.5; }
+    50% { transform: scale(1.25); opacity: 1; }
+}

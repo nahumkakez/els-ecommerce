@@ -978,3 +978,21 @@ body {
     .tracking-actions { flex-direction: column; }
     .tracking-actions a { text-align: center; }
 }
+/* ================= LOGO NAVBAR ANIMÉ ================= */
+.navbar-logo {
+    height: 52px;
+    width: auto;
+    border-radius: 8px;
+    animation: navbarLogoMove 3s infinite ease-in-out;
+    filter: drop-shadow(0 4px 12px rgba(255, 26, 26, 0.8));
+    transition: transform 0.3s ease;
+}
+
+.navbar-logo:hover {
+    transform: scale(1.1) rotate(-3deg);
+}
+
+@keyframes navbarLogoMove {
+    0%, 100% { transform: translateY(0) scale(1); }
+    50% { transform: translateY(-4px) scale(1.05); }
+}
