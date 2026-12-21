@@ -969,7 +969,9 @@ def forgot_password():
 def reset_password(token):
     return render_template("reset_password.html", token=token)
 
-
+# Initialiser la base au demarrage (necessaire pour Gunicorn/Render)
+with app.app_context():
+    init_db()
 if __name__ == "__main__":
     init_db()
     app.run(debug=os.environ.get("FLASK_ENV") != "production")
