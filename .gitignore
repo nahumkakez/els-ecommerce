@@ -20,3 +20,24 @@ add_indexes.py
 
 # Images uploadees par les admins
 static/images/products/1[6-9]*
+
+# Scripts temporaires
+apply_translations.py
+check_base.py
+clean_shops_css.py
+clean_translations.py
+finalize_pwa.py
+fix_all_footer.py
+fix_all_pages_footer.py
+fix_diag.py
+fix_footer.py
+fix_footer_definitif.py
+fix_footer_final.py
+fix_footer_radical.py
+fix_inject_globals.py
+fix_translations.py
+rebuild_base.py
+refonte_css_footer.py
+update_footer_pro.py
+
+update_gitignore.py

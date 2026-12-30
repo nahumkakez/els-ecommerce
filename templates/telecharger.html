@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}{{ t('download') }} — ELS Store{% endblock %}
+{% block content %}
+
+<section class="download-hero">
+    <img src="{{ url_for('static', filename='images/logo_els.png') }}" alt="ELS" class="download-logo">
+    <h1>{{ t('download_title') }}</h1>
+    <p>{{ t('download_subtitle') }}</p>
+</section>
+
+<section class="download-grid">
+    <div class="download-card">
+        <div class="platform-logo">
+            <svg viewBox="0 0 88 88"><path fill="#00A4EF" d="M0 12.402l35.687-4.86.016 34.423-35.67.203zm35.67 33.529l.028 34.453L.028 75.48l-.028-29.549zm4.32-38.959L88 0v41.211L39.99 41.85zm44.01 32.798L88 88l-48.01-6.935V39.77z"/></svg>
+        </div>
+        <h3>{{ t('windows') }}</h3>
+        <p>{{ t('windows_desc') }}</p>
+        <button class="btn-download" onclick="installPWA(event)">{{ t('windows_btn') }}</button>
+        <p class="download-hint">{{ t('windows_hint') }}</p>
+    </div>
+
+    <div class="download-card">
+        <div class="platform-logo">
+            <svg viewBox="0 0 88 88"><path fill="#3DDC84" d="M44 12c-13.8 0-25 11.2-25 25v20h50V37c0-13.8-11.2-25-25-25zm-10.5-9l4.5 8c1.2-.3 2.4-.5 3.7-.5s2.5.2 3.7.5l4.5-8 3.5 2-4.5 8c4.5 3 7.6 7.8 8 13.5H22c.4-5.7 3.5-10.5 8-13.5l-4.5-8 3.5-2zM32 27a2 2 0 110 4 2 2 0 010-4zm24 0a2 2 0 110 4 2 2 0 010-4z"/><rect x="19" y="55" width="50" height="24" rx="3" fill="#3DDC84"/><rect x="8" y="42" width="8" height="28" rx="4" fill="#3DDC84"/><rect x="72" y="42" width="8" height="28" rx="4" fill="#3DDC84"/></svg>
+        </div>
+        <h3>{{ t('android') }}</h3>
+        <p>{{ t('android_desc') }}</p>
+        <button class="btn-download" onclick="installPWA(event)">{{ t('android_btn') }}</button>
+        <p class="download-hint">{{ t('android_hint') }}</p>
+    </div>
+
+    <div class="download-card">
+        <div class="platform-logo">
+            <svg viewBox="0 0 88 88"><path fill="#FFFFFF" d="M56.5 26.7c1.6-2.1 2.8-4.9 2.5-7.8-2.5.1-5.5 1.7-7.3 3.8-1.5 1.8-2.8 4.7-2.5 7.5 2.8.2 5.6-1.4 7.3-3.5zm2.4 9.7c-4-.2-7.4 2.3-9.3 2.3-1.9 0-4.8-2.1-8-2-4.1.1-7.9 2.4-10 6.1-4.3 7.4-1.1 18.4 3.1 24.4 2 2.9 4.5 6.2 7.7 6.1 3.1-.1 4.2-2 7.9-2s4.7 2 8 1.9c3.3-.1 5.4-3 7.4-5.9 2.3-3.4 3.3-6.7 3.4-6.9-.1 0-6.5-2.5-6.6-9.9-.1-6.2 5-9.2 5.3-9.4-2.9-4.2-7.4-4.7-8.9-4.7z"/></svg>
+        </div>
+        <h3>{{ t('iphone') }}</h3>
+        <p>{{ t('iphone_desc') }}</p>
+        <button class="btn-download" onclick="installPWA(event)">{{ t('iphone_btn') }}</button>
+        <p class="download-hint">{{ t('iphone_hint') }}</p>
+    </div>
+</section>
+
+<script>
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+});
+function installPWA(event) {
+    event.preventDefault();
+    if (deferredPrompt) {
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.then(() => { deferredPrompt = null; });
+    } else {
+        alert("Chrome/Edge : icone d'installation dans la barre d'adresse.\nAndroid : menu > Ajouter a l'ecran d'accueil.\niPhone : Partager > Sur l'ecran d'accueil.");
+    }
+}
+</script>
+
+{% endblock %}

@@ -17,7 +17,6 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 UPLOAD_FOLDER = os.path.join(BASE_DIR, "static", "images", "products")
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "webp"}
@@ -38,7 +37,6 @@ app.config.update(
     PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
 )
 
-
 # ---------------------------------------------------------------------------
 # Base de donnees (PostgreSQL)
 # ---------------------------------------------------------------------------
@@ -48,13 +46,11 @@ def get_db():
         g.db.autocommit = False
     return g.db
 
-
 @app.teardown_appcontext
 def close_db(exception):
     db = g.pop("db", None)
     if db is not None:
         db.close()
-
 
 def init_db():
     conn = psycopg2.connect(DATABASE_URL)
@@ -161,7 +157,6 @@ def init_db():
     conn.commit()
     conn.close()
 
-
 def login_required(f):
     @wraps(f)
     def wrapper(*args, **kwargs):
@@ -170,7 +165,6 @@ def login_required(f):
             return redirect(url_for("login"))
         return f(*args, **kwargs)
     return wrapper
-
 
 def admin_required(f):
     @wraps(f)
@@ -187,14 +181,11 @@ def admin_required(f):
         return f(*args, **kwargs)
     return wrapper
 
-
 def validate_email(email):
     return re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email or "") is not None
 
-
 def allowed_file(filename):
     return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
-
 
 def log_admin(action, details=""):
     db = get_db()
@@ -205,11 +196,9 @@ def log_admin(action, details=""):
     )
     db.commit()
 
-
 _attempts = {}
 RATE_LIMIT_WINDOW = 900
 RATE_LIMIT_MAX = 5
-
 
 def check_rate_limit(key):
     now = time.time()
@@ -218,10 +207,8 @@ def check_rate_limit(key):
     _attempts[key] = attempts
     return len(attempts) < RATE_LIMIT_MAX
 
-
 def record_attempt(key):
     _attempts.setdefault(key, []).append(time.time())
-
 
 def get_cart_count():
     cart = session.get("cart", {})
@@ -229,12 +216,10 @@ def get_cart_count():
         return sum(cart.values())
     return len(cart)
 
-
 def get_csrf_token():
     if "_csrf_token" not in session:
         session["_csrf_token"] = secrets.token_hex(32)
     return session["_csrf_token"]
-
 
 def verify_csrf():
     token = request.form.get("_csrf_token") or ""
@@ -243,67 +228,17 @@ def verify_csrf():
         abort(403)
 
 
+
 @app.context_processor
 def inject_globals():
     return {
         "cart_count": get_cart_count(),
         "current_year": datetime.now().year,
         "csrf_token": get_csrf_token(),
+        "t": t,
+        "lang": get_lang(),
     }
 
-
-@app.before_request
-def csrf_protect():
-    if request.method == "POST":
-        if not request.path.startswith("/api/"):
-            verify_csrf()
-
-
-@app.before_request
-def force_https():
-    if os.environ.get("FLASK_ENV") == "production":
-        if not request.is_secure and not request.path.startswith("/static/"):
-            url = request.url.replace("http://", "https://", 1)
-            return redirect(url, code=301)
-
-
-@app.after_request
-def add_security_headers(response):
-    response.headers["X-Frame-Options"] = "DENY"
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["X-XSS-Protection"] = "1; mode=block"
-    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-    if os.environ.get("FLASK_ENV") == "production":
-        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains; preload"
-    return response
-
-
-@app.after_request
-def add_cache_headers(response):
-    if request.path.startswith("/static/"):
-        response.cache_control.max_age = 86400
-        response.cache_control.public = True
-    return response
-
-
-@app.errorhandler(403)
-def forbidden(e):
-    return render_template("403.html"), 403
-
-
-@app.errorhandler(404)
-def not_found(e):
-    return render_template("404.html"), 404
-
-
-@app.errorhandler(500)
-def server_error(e):
-    return render_template("500.html"), 500
-
-
-# ---------------------------------------------------------------------------
-# Authentification
-# ---------------------------------------------------------------------------
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
@@ -328,7 +263,6 @@ def login():
         record_attempt(key)
         flash("Email ou mot de passe incorrect.", "error")
     return render_template("login.html")
-
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
@@ -362,12 +296,10 @@ def register():
                 flash("Cet email est deja utilise.", "error")
     return render_template("register.html")
 
-
 @app.route("/logout")
 def logout():
     session.clear()
     return redirect(url_for("login"))
-
 
 # ---------------------------------------------------------------------------
 # Boutique
@@ -382,7 +314,6 @@ def home():
     cur.execute("SELECT * FROM shops WHERE actif=1 ORDER BY numero")
     shops = cur.fetchall()
     return render_template("index.html", products=products, shops=shops)
-
 
 @app.route("/product/<int:pid>")
 @login_required
@@ -403,7 +334,6 @@ def product_detail(pid):
     shops = cur.fetchall()
     return render_template("product_detail.html", product=product, shops=shops)
 
-
 # ---------------------------------------------------------------------------
 # Shops
 # ---------------------------------------------------------------------------
@@ -415,7 +345,6 @@ def shops():
     cur.execute("SELECT * FROM shops WHERE actif=1 ORDER BY numero")
     all_shops = cur.fetchall()
     return render_template("shops.html", shops=all_shops)
-
 
 @app.route("/shop/<int:sid>")
 @login_required
@@ -436,7 +365,6 @@ def shop_detail(sid):
     products = cur.fetchall()
     return render_template("shop_detail.html", shop=shop, products=products)
 
-
 @app.route("/api/shops")
 @login_required
 def api_shops():
@@ -445,7 +373,6 @@ def api_shops():
     cur.execute("SELECT id, numero, nom, quartier FROM shops WHERE actif=1 ORDER BY numero")
     rows = cur.fetchall()
     return jsonify([dict(r) for r in rows])
-
 
 # ---------------------------------------------------------------------------
 # Panier
@@ -479,7 +406,6 @@ def cart():
                 total += subtotal
     return render_template("cart.html", items=items, total=total)
 
-
 @app.route("/cart/add/<int:pid>", methods=["POST"])
 @login_required
 def add_to_cart(pid):
@@ -494,7 +420,6 @@ def add_to_cart(pid):
     session["cart"] = cart
     flash("Article ajoute au panier.", "success")
     return redirect(request.referrer or url_for("home"))
-
 
 @app.route("/cart/update/<int:pid>", methods=["POST"])
 @login_required
@@ -512,7 +437,6 @@ def update_cart(pid):
     session["cart"] = cart
     return redirect(url_for("cart"))
 
-
 @app.route("/cart/remove/<int:pid>")
 @login_required
 def remove_from_cart(pid):
@@ -522,7 +446,6 @@ def remove_from_cart(pid):
         del cart[key]
     session["cart"] = cart
     return redirect(url_for("cart"))
-
 
 # ---------------------------------------------------------------------------
 # Commandes
@@ -603,7 +526,6 @@ def checkout():
 
     return render_template("checkout.html", items=items, total=total, shops=shops)
 
-
 @app.route("/order/success/<int:oid>")
 @login_required
 def order_success(oid):
@@ -614,7 +536,6 @@ def order_success(oid):
     if not order:
         abort(404)
     return render_template("order_success.html", order=order)
-
 
 @app.route("/my-orders")
 @login_required
@@ -627,7 +548,6 @@ def my_orders():
     )
     orders = cur.fetchall()
     return render_template("my_orders.html", orders=orders)
-
 
 @app.route("/order/<int:oid>")
 @login_required
@@ -647,7 +567,6 @@ def order_detail(oid):
     items = cur.fetchall()
     return render_template("order_detail.html", order=order, items=items)
 
-
 @app.route("/order/<int:oid>/suivi")
 @login_required
 def order_tracking(oid):
@@ -658,7 +577,6 @@ def order_tracking(oid):
     if not order:
         abort(404)
     return render_template("order_tracking.html", order=order)
-
 
 @app.route("/invoice/<int:oid>")
 @login_required
@@ -677,7 +595,6 @@ def invoice(oid):
     """, (oid,))
     items = cur.fetchall()
     return render_template("invoice.html", order=order, items=items)
-
 
 # ---------------------------------------------------------------------------
 # Admin
@@ -763,7 +680,6 @@ def admin_dashboard():
         top_products=top_products,
     )
 
-
 @app.route("/admin/products")
 @admin_required
 def admin_products():
@@ -774,7 +690,6 @@ def admin_products():
     cur.execute("SELECT * FROM shops ORDER BY numero")
     shops = cur.fetchall()
     return render_template("admin/products.html", products=products, shops=shops)
-
 
 @app.route("/admin/products/add", methods=["POST"])
 @admin_required
@@ -819,7 +734,6 @@ def admin_add_product():
     flash("Produit ajoute.", "success")
     return redirect(url_for("admin_products"))
 
-
 @app.route("/admin/products/delete/<int:pid>")
 @admin_required
 def admin_delete_product(pid):
@@ -831,7 +745,6 @@ def admin_delete_product(pid):
     flash("Produit supprime.", "success")
     return redirect(url_for("admin_products"))
 
-
 @app.route("/admin/shops")
 @admin_required
 def admin_shops():
@@ -840,7 +753,6 @@ def admin_shops():
     cur.execute("SELECT * FROM shops ORDER BY numero")
     all_shops = cur.fetchall()
     return render_template("admin/shops.html", shops=all_shops)
-
 
 @app.route("/admin/shops/<int:sid>/products")
 @admin_required
@@ -860,7 +772,6 @@ def admin_shop_products(sid):
     """, (sid,))
     products = cur.fetchall()
     return render_template("admin/shop_products.html", shop=shop, products=products)
-
 
 @app.route("/admin/shops/<int:sid>/products/add", methods=["POST"])
 @admin_required
@@ -888,7 +799,6 @@ def admin_shop_add_product(sid):
         flash("Erreur lors de l'affectation.", "error")
     return redirect(url_for("admin_shop_products", sid=sid))
 
-
 @app.route("/admin/shops/<int:sid>/products/remove/<int:pid>")
 @admin_required
 def admin_shop_remove_product(sid, pid):
@@ -899,7 +809,6 @@ def admin_shop_remove_product(sid, pid):
     log_admin("shop_product_remove", f"shop={sid} product={pid}")
     flash("Produit retire du shop.", "success")
     return redirect(url_for("admin_shop_products", sid=sid))
-
 
 @app.route("/admin/orders")
 @admin_required
@@ -915,7 +824,6 @@ def admin_orders():
     """)
     orders = cur.fetchall()
     return render_template("admin/orders.html", orders=orders)
-
 
 @app.route("/admin/orders/<int:oid>/status", methods=["POST"])
 @admin_required
@@ -933,7 +841,6 @@ def admin_order_status(oid):
     flash("Statut mis a jour.", "success")
     return redirect(url_for("admin_orders"))
 
-
 @app.route("/admin/orders/<int:oid>/confirm-payment", methods=["POST"])
 @admin_required
 def admin_confirm_payment(oid):
@@ -944,7 +851,6 @@ def admin_confirm_payment(oid):
     log_admin("order_payment", f"order={oid}")
     flash("Paiement confirme.", "success")
     return redirect(url_for("admin_orders"))
-
 
 @app.route("/admin/orders/<int:oid>/map")
 @admin_required
@@ -962,7 +868,6 @@ def admin_order_map(oid):
     if not order:
         abort(404)
     return render_template("order_map.html", order=order)
-
 
 # ---------------------------------------------------------------------------
 # Compte
@@ -994,7 +899,6 @@ def change_password():
             return redirect(url_for("home"))
     return render_template("change_password.html")
 
-
 @app.route("/forgot-password", methods=["GET", "POST"])
 def forgot_password():
     if request.method == "POST":
@@ -1002,18 +906,183 @@ def forgot_password():
         return redirect(url_for("login"))
     return render_template("forgot_password.html")
 
-
 @app.route("/reset-password/<token>", methods=["GET", "POST"])
 def reset_password(token):
     return render_template("reset_password.html", token=token)
 
+# ---------------------------------------------------------------------------
+# Traductions FR / EN / HI
+# ---------------------------------------------------------------------------
+
 
 # ---------------------------------------------------------------------------
-# Init DB au demarrage (necessaire pour Gunicorn/Render)
+# Traductions FR / EN / HI
 # ---------------------------------------------------------------------------
+TRANSLATIONS = {
+    "fr": {
+        "app_name": "ELS Store", "home": "Boutique", "shops": "Nos Shops",
+        "cart": "Panier", "orders": "Mes commandes", "admin": "Admin",
+        "logout": "Deconnexion", "login": "Connexion", "register": "Inscription",
+        "download": "Telecharger", "language": "Langue",
+        "welcome": "Bienvenue sur ELS Store", "login_subtitle": "Connectez-vous a votre compte",
+        "email": "Adresse email", "password": "Mot de passe", "confirm_password": "Confirmer le mot de passe",
+        "full_name": "Nom complet", "sign_in": "Se connecter", "sign_up": "S'inscrire",
+        "no_account": "Pas de compte ?", "create_account": "Creer un compte",
+        "already_account": "Deja inscrit ?", "register_subtitle": "Rejoignez ELS Store",
+        "hero_title": "Produits ELS de qualite professionnelle",
+        "hero_subtitle": "Commandez en ligne, retirez dans l'un de nos 18 shops a Lubumbashi ou faites-vous livrer.",
+        "view_shops": "Voir nos shops", "discover_products": "Decouvrir les produits",
+        "shops_count": "Shops a Lubumbashi", "products_count": "Produits disponibles",
+        "delivery_payment": "Paiement a la livraison", "our_products": "Nos produits",
+        "search_product": "Rechercher un produit...", "our_shops": "Nos shops",
+        "view_all_shops": "Voir tous les shops", "no_products": "Aucun produit disponible.",
+        "view": "Voir", "shops_title": "Nos Shops a Lubumbashi", "shops_subtitle": "Retrouvez nos points de vente ELS",
+        "back_to_shops": "Retour aux shops", "back_to_shop": "Retour a la boutique",
+        "stock": "Stock", "units": "unite(s)", "price_detail": "Prix detail", "price_gros": "Prix gros",
+        "global_stock": "Stock global", "add_to_cart": "Ajouter au panier",
+        "available_in_shops": "Disponible dans ces shops", "your_cart": "Votre panier",
+        "total": "Total", "checkout": "Passer commande", "remove": "Retirer",
+        "cart_empty": "Votre panier est vide.", "discover_shop": "Decouvrir la boutique",
+        "finalize_order": "Finaliser la commande", "pickup_shop": "Shop de retrait",
+        "choose_shop": "Choisir un shop", "phone": "Telephone", "position": "Position de livraison",
+        "position_hint": "Cliquez sur la carte pour marquer votre position exacte.",
+        "address": "Adresse (optionnel)", "payment_method": "Mode de paiement",
+        "cash_on_delivery": "Paiement a la livraison",
+        "cash_desc": "Vous payez en especes quand le livreur vous remet les produits.",
+        "confirm_order": "Confirmer la commande", "back_to_cart": "Retour au panier",
+        "download_title": "Installer ELS Store",
+        "download_subtitle": "Choisissez votre plateforme pour installer l'application",
+        "windows": "Windows", "windows_desc": "Installez ELS Store sur votre PC comme une application.",
+        "windows_btn": "Installer sur Windows",
+        "windows_hint": "Chrome ou Edge : cliquez sur l'icone d'installation dans la barre d'adresse.",
+        "android": "Android", "android_desc": "Installez ELS Store sur votre telephone Android.",
+        "android_btn": "Installer sur Android",
+        "android_hint": "Chrome : menu > Ajouter a l'ecran d'accueil.",
+        "iphone": "iPhone", "iphone_desc": "Installez ELS Store sur votre iPhone.",
+        "iphone_btn": "Installer sur iPhone",
+        "iphone_hint": "Safari : bouton Partager > Sur l'ecran d'accueil.",
+        "designed_by": "Concu par",
+    },
+    "en": {
+        "app_name": "ELS Store", "home": "Shop", "shops": "Our Shops",
+        "cart": "Cart", "orders": "My orders", "admin": "Admin",
+        "logout": "Logout", "login": "Login", "register": "Register",
+        "download": "Download", "language": "Language",
+        "welcome": "Welcome to ELS Store", "login_subtitle": "Sign in to your account",
+        "email": "Email address", "password": "Password", "confirm_password": "Confirm password",
+        "full_name": "Full name", "sign_in": "Sign in", "sign_up": "Sign up",
+        "no_account": "No account?", "create_account": "Create an account",
+        "already_account": "Already registered?", "register_subtitle": "Join ELS Store",
+        "hero_title": "ELS products of professional quality",
+        "hero_subtitle": "Order online, pick up in one of our 18 shops in Lubumbashi or get delivered.",
+        "view_shops": "View our shops", "discover_products": "Discover products",
+        "shops_count": "Shops in Lubumbashi", "products_count": "Available products",
+        "delivery_payment": "Cash on delivery", "our_products": "Our products",
+        "search_product": "Search a product...", "our_shops": "Our shops",
+        "view_all_shops": "View all shops", "no_products": "No products available.",
+        "view": "View", "shops_title": "Our Shops in Lubumbashi", "shops_subtitle": "Find our ELS points of sale",
+        "back_to_shops": "Back to shops", "back_to_shop": "Back to shop",
+        "stock": "Stock", "units": "unit(s)", "price_detail": "Retail price", "price_gros": "Wholesale price",
+        "global_stock": "Global stock", "add_to_cart": "Add to cart",
+        "available_in_shops": "Available in these shops", "your_cart": "Your cart",
+        "total": "Total", "checkout": "Checkout", "remove": "Remove",
+        "cart_empty": "Your cart is empty.", "discover_shop": "Discover the shop",
+        "finalize_order": "Finalize order", "pickup_shop": "Pickup shop",
+        "choose_shop": "Choose a shop", "phone": "Phone", "position": "Delivery position",
+        "position_hint": "Click on the map to mark your exact position.",
+        "address": "Address (optional)", "payment_method": "Payment method",
+        "cash_on_delivery": "Cash on delivery",
+        "cash_desc": "You pay in cash when the delivery person hands you the products.",
+        "confirm_order": "Confirm order", "back_to_cart": "Back to cart",
+        "download_title": "Install ELS Store",
+        "download_subtitle": "Choose your platform to install the application",
+        "windows": "Windows", "windows_desc": "Install ELS Store on your PC as an application.",
+        "windows_btn": "Install on Windows",
+        "windows_hint": "Chrome or Edge: click the install icon in the address bar.",
+        "android": "Android", "android_desc": "Install ELS Store on your Android phone.",
+        "android_btn": "Install on Android",
+        "android_hint": "Chrome: menu > Add to home screen.",
+        "iphone": "iPhone", "iphone_desc": "Install ELS Store on your iPhone.",
+        "iphone_btn": "Install on iPhone",
+        "iphone_hint": "Safari: Share button > Add to Home Screen.",
+        "designed_by": "Designed by",
+    },
+    "hi": {
+        "app_name": "ELS Store", "home": "दुकान", "shops": "हमारी दुकानें",
+        "cart": "कार्ट", "orders": "मेरे ऑर्डर", "admin": "एडमिन",
+        "logout": "लॉगआउट", "login": "लॉगिन", "register": "रजिस्टर",
+        "download": "डाउनलोड", "language": "भाषा",
+        "welcome": "ELS Store में आपका स्वागत है", "login_subtitle": "अपने खाते में साइन इन करें",
+        "email": "ईमेल पता", "password": "पासवर्ड", "confirm_password": "पासवर्ड की पुष्टि करें",
+        "full_name": "पूरा नाम", "sign_in": "साइन इन करें", "sign_up": "साइन अप करें",
+        "no_account": "खाता नहीं है?", "create_account": "खाता बनाएं",
+        "already_account": "पहले से पंजीकृत हैं?", "register_subtitle": "ELS Store में शामिल हों",
+        "hero_title": "पेशेवर गुणवत्ता के ELS उत्पाद",
+        "hero_subtitle": "ऑनलाइन ऑर्डर करें, लुबुम्बाशी में हमारी 18 दुकानों में से किसी एक में लें या डिलीवरी करवाएं।",
+        "view_shops": "हमारी दुकानें देखें", "discover_products": "उत्पाद खोजें",
+        "shops_count": "लुबुम्बाशी में दुकानें", "products_count": "उपलब्ध उत्पाद",
+        "delivery_payment": "डिलीवरी पर भुगतान", "our_products": "हमारे उत्पाद",
+        "search_product": "उत्पाद खोजें...", "our_shops": "हमारी दुकानें",
+        "view_all_shops": "सभी दुकानें देखें", "no_products": "कोई उत्पाद उपलब्ध नहीं।",
+        "view": "देखें", "shops_title": "लुबुम्बाशी में हमारी दुकानें", "shops_subtitle": "हमारे ELS बिक्री केंद्र खोजें",
+        "back_to_shops": "दुकानों पर वापस जाएं", "back_to_shop": "दुकान पर वापस जाएं",
+        "stock": "स्टॉक", "units": "इकाई", "price_detail": "खुदरा मूल्य", "price_gros": "थोक मूल्य",
+        "global_stock": "कुल स्टॉक", "add_to_cart": "कार्ट में जोड़ें",
+        "available_in_shops": "इन दुकानों में उपलब्ध", "your_cart": "आपका कार्ट",
+        "total": "कुल", "checkout": "चेकआउट", "remove": "हटाएं",
+        "cart_empty": "आपका कार्ट खाली है।", "discover_shop": "दुकान देखें",
+        "finalize_order": "ऑर्डर पूरा करें", "pickup_shop": "पिकअप दुकान",
+        "choose_shop": "दुकान चुनें", "phone": "फ़ोन", "position": "डिलीवरी स्थान",
+        "position_hint": "अपना सटीक स्थान चिह्नित करने के लिए मानचित्र पर क्लिक करें।",
+        "address": "पता (वैकल्पिक)", "payment_method": "भुगतान विधि",
+        "cash_on_delivery": "डिलीवरी पर नकद",
+        "cash_desc": "जब डिलीवरी व्यक्ति आपको उत्पाद देता है तो आप नकद भुगतान करते हैं।",
+        "confirm_order": "ऑर्डर की पुष्टि करें", "back_to_cart": "कार्ट पर वापस जाएं",
+        "download_title": "ELS Store इंस्टॉल करें",
+        "download_subtitle": "एप्लिकेशन इंस्टॉल करने के लिए अपना प्लेटफ़ॉर्म चुनें",
+        "windows": "Windows", "windows_desc": "ELS Store को अपने PC पर एप्लिकेशन के रूप में इंस्टॉल करें।",
+        "windows_btn": "Windows पर इंस्टॉल करें",
+        "windows_hint": "Chrome या Edge: एड्रेस बार में इंस्टॉल आइकन पर क्लिक करें।",
+        "android": "Android", "android_desc": "ELS Store को अपने Android फ़ोन पर इंस्टॉल करें।",
+        "android_btn": "Android पर इंस्टॉल करें",
+        "android_hint": "Chrome: मेनू > होम स्क्रीन पर जोड़ें।",
+        "iphone": "iPhone", "iphone_desc": "ELS Store को अपने iPhone पर इंस्टॉल करें।",
+        "iphone_btn": "iPhone पर इंस्टॉल करें",
+        "iphone_hint": "Safari: शेयर बटन > होम स्क्रीन पर जोड़ें।",
+        "designed_by": "द्वारा डिज़ाइन किया गया",
+    },
+}
+
+
+def get_lang():
+    return session.get("lang", "fr")
+
+
+def t(key):
+    lang = get_lang()
+    return TRANSLATIONS.get(lang, TRANSLATIONS["fr"]).get(key, key)
+
+
+@app.route("/service-worker.js")
+def service_worker():
+    return app.send_static_file("service-worker.js")
+
+@app.route("/telecharger")
+def telecharger():
+    return render_template("telecharger.html")
+
+@app.route("/set-language/<lang>")
+def set_language(lang):
+    if lang in ("fr", "en", "hi"):
+        session["lang"] = lang
+    return redirect(request.referrer or url_for("home"))
+
+# ---------------------------------------------------------------------------
+# Traductions FR / EN / HI
+# ---------------------------------------------------------------------------
+
 with app.app_context():
     init_db()
-
 
 if __name__ == "__main__":
     app.run(debug=os.environ.get("FLASK_ENV") != "production")

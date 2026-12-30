@@ -1,3 +1,4 @@
+<link rel="stylesheet" href="{{ url_for('static', filename='css/footer.css') }}">
 {% extends "base.html" %}
 {% block title %}Commande — ELS Store{% endblock %}
 {% block content %}
@@ -5,7 +6,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
 <div class="cart-container">
-    <h1>Finaliser la commande</h1>
+    <h1>{{ t('finalize_order') }}</h1>
 
     <div class="checkout-items">
         {% for item in items %}
@@ -26,9 +27,9 @@
     <form method="POST" class="checkout-form" id="checkoutForm">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
         <div class="form-group">
-            <label for="shop_id">Shop de retrait</label>
+            <label for="shop_id">{{ t('pickup_shop') }}</label>
             <select name="shop_id" id="shop_id" required>
-                <option value="">Choisir un shop</option>
+                <option value="">{{ t('choose_shop') }}</option>
                 {% for s in shops %}
                 <option value="{{ s.id }}">{{ s.nom }} ({{ s.quartier }})</option>
                 {% endfor %}
@@ -36,13 +37,13 @@
         </div>
 
         <div class="form-group">
-            <label for="phone">Telephone</label>
+            <label for="phone">{{ t('phone') }}</label>
             <input type="tel" name="phone" id="phone" placeholder="+243 ..." required>
         </div>
 
         <div class="form-group">
-            <label>Position de livraison</label>
-            <p class="map-hint">Cliquez sur la carte pour marquer votre position exacte.</p>
+            <label>{{ t('position') }}</label>
+            <p class="map-hint">{{ t('position_hint') }}</p>
             <div id="map" class="checkout-map"></div>
             <input type="hidden" name="latitude" id="latitude">
             <input type="hidden" name="longitude" id="longitude">
@@ -50,23 +51,23 @@
         </div>
 
         <div class="form-group">
-            <label for="address">Adresse (optionnel)</label>
+            <label for="address">{{ t('address') }}</label>
             <textarea name="address" id="address" rows="2" placeholder="Quartier, avenue, numero..."></textarea>
         </div>
 
         <div class="form-group">
-            <label>Mode de paiement</label>
+            <label>{{ t('payment_method') }}</label>
             <div class="payment-option selected" id="paymentOption">
-                <span class="payment-label">Paiement a la livraison</span>
-                <span class="payment-desc">Vous payez en especes quand le livreur vous remet les produits.</span>
+                <span class="payment-label">{{ t('cash_on_delivery') }}</span>
+                <span class="payment-desc">{{ t('cash_desc') }}</span>
             </div>
             <input type="hidden" name="payment_method" value="especes">
         </div>
 
-        <button type="submit" class="btn-checkout">Confirmer la commande</button>
+        <button type="submit" class="btn-checkout">{{ t('confirm_order') }}</button>
     </form>
 
-    <a href="{{ url_for('cart') }}" class="btn-back">Retour au panier</a>
+    <a href="{{ url_for('cart') }}" class="btn-back">{{ t('back_to_cart') }}</a>
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -105,3 +106,40 @@ function updateCoords(lat, lng) {
 </script>
 
 {% endblock %}
+<div class="els-footer-bar">
+    <div class="els-footer-inner">
+        <div class="els-footer-left">
+            <img src="{{ url_for('static', filename='images/logo_els.png') }}" alt="ELS" class="els-footer-logo">
+            <span class="els-footer-brand">ELS Store</span>
+        </div>
+        <div class="els-footer-center">
+            <span class="els-footer-label">Langue :</span>
+            <a href="{{ url_for('set_language', lang='fr') }}" class="els-flag {% if lang == 'fr' %}active{% endif %}" title="Français">
+                <svg viewBox="0 0 3 2" preserveAspectRatio="none"><rect width="3" height="2" fill="#0055A4"/><rect x="1" width="1" height="2" fill="#FFFFFF"/><rect x="2" width="1" height="2" fill="#EF4135"/></svg>
+            </a>
+            <a href="{{ url_for('set_language', lang='en') }}" class="els-flag {% if lang == 'en' %}active{% endif %}" title="English">
+                <svg viewBox="0 0 60 30" preserveAspectRatio="none"><rect width="60" height="30" fill="#012169"/><path d="M0,0 L60,30 M60,0 L0,30" stroke="#fff" stroke-width="6"/><path d="M0,0 L60,30 M60,0 L0,30" stroke="#C8102E" stroke-width="4"/><path d="M30,0 V30 M0,15 H60" stroke="#fff" stroke-width="10"/><path d="M30,0 V30 M0,15 H60" stroke="#C8102E" stroke-width="6"/></svg>
+            </a>
+            <a href="{{ url_for('set_language', lang='hi') }}" class="els-flag {% if lang == 'hi' %}active{% endif %}" title="Hindi">
+                <svg viewBox="0 0 3 2" preserveAspectRatio="none"><rect width="3" height="2" fill="#FF9933"/><rect y="0.666" width="3" height="0.666" fill="#FFFFFF"/><rect y="1.333" width="3" height="0.666" fill="#138808"/><circle cx="1.5" cy="1" r="0.28" fill="none" stroke="#000080" stroke-width="0.06"/></svg>
+            </a>
+        </div>
+        <div class="els-footer-right">
+            <a href="{{ url_for('telecharger') }}" class="els-dl-btn">
+                <svg viewBox="0 0 88 88"><path fill="#00A4EF" d="M0 12.402l35.687-4.86.016 34.423-35.67.203zm35.67 33.529l.028 34.453L.028 75.48l-.028-29.549zm4.32-38.959L88 0v41.211L39.99 41.85zm44.01 32.798L88 88l-48.01-6.935V39.77z"/></svg>
+                Windows
+            </a>
+            <a href="{{ url_for('telecharger') }}" class="els-dl-btn">
+                <svg viewBox="0 0 88 88"><path fill="#3DDC84" d="M44 12c-13.8 0-25 11.2-25 25v20h50V37c0-13.8-11.2-25-25-25zm-10.5-9l4.5 8c1.2-.3 2.4-.5 3.7-.5s2.5.2 3.7.5l4.5-8 3.5 2-4.5 8c4.5 3 7.6 7.8 8 13.5H22c.4-5.7 3.5-10.5 8-13.5l-4.5-8 3.5-2zM32 27a2 2 0 110 4 2 2 0 010-4zm24 0a2 2 0 110 4 2 2 0 010-4z"/><rect x="19" y="55" width="50" height="24" rx="3" fill="#3DDC84"/><rect x="8" y="42" width="8" height="28" rx="4" fill="#3DDC84"/><rect x="72" y="42" width="8" height="28" rx="4" fill="#3DDC84"/></svg>
+                Android
+            </a>
+            <a href="{{ url_for('telecharger') }}" class="els-dl-btn">
+                <svg viewBox="0 0 88 88"><path fill="#FFFFFF" d="M56.5 26.7c1.6-2.1 2.8-4.9 2.5-7.8-2.5.1-5.5 1.7-7.3 3.8-1.5 1.8-2.8 4.7-2.5 7.5 2.8.2 5.6-1.4 7.3-3.5zm2.4 9.7c-4-.2-7.4 2.3-9.3 2.3-1.9 0-4.8-2.1-8-2-4.1.1-7.9 2.4-10 6.1-4.3 7.4-1.1 18.4 3.1 24.4 2 2.9 4.5 6.2 7.7 6.1 3.1-.1 4.2-2 7.9-2s4.7 2 8 1.9c3.3-.1 5.4-3 7.4-5.9 2.3-3.4 3.3-6.7 3.4-6.9-.1 0-6.5-2.5-6.6-9.9-.1-6.2 5-9.2 5.3-9.4-2.9-4.2-7.4-4.7-8.9-4.7z"/></svg>
+                iPhone
+            </a>
+        </div>
+        <div class="els-footer-meta">
+            Conçu par <strong>Nahum Kakez</strong> &copy; {{ current_year }}
+        </div>
+    </div>
+</div>
